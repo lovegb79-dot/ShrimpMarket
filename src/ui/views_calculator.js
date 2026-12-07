@@ -45,7 +45,7 @@ export function renderCalculatorView(state, activeUser, calcState) {
     .join('');
 
   // Multi-farm comparison (Free: max 1, Pro/Admin: up to 5 farms side-by-side)
-  const isProCompare = activeUser.role !== 'buyer' || activeUser.tier === 'pro';
+  const isProCompare = Boolean(activeUser && (activeUser.role !== 'buyer' || activeUser.tier === 'pro'));
   const maxCompare = isProCompare ? 5 : 1;
   const compareLots = state.lots.slice(0, maxCompare);
   const compareRows = compareLots

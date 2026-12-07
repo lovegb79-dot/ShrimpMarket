@@ -21,19 +21,20 @@ import {
 } from '../data/seed.js';
 import { hashPassword } from './auth.js';
 
-export const STORAGE_KEY = 'shrimpmarket_brd_v3';
+export const STORAGE_KEY = 'shrimpmarket_brd_v4';
 
 const memoryStore = new Map();
 
+// ข้อมูลบัญชีเริ่มต้นสำหรับทดสอบระบบ (แยกฝั่งผู้ใช้ทั่วไป vs ฝั่ง Admin/Super Admin)
 const SEED_CREDENTIALS = {
-  u_farmer_01: { username: 'farmer01', pwd: 'Farm.2026' },
-  u_farmer_02: { username: 'farmer02', pwd: 'Pond.2026' },
-  u_buyer_free: { username: 'buyerfree', pwd: 'Free.2026' },
-  u_buyer_pro: { username: 'buyerpro', pwd: 'Pro.2026' },
-  u_crew_01: { username: 'crew01', pwd: 'Crew.2026' },
-  u_transport_01: { username: 'trans01', pwd: 'Cold.2026' },
-  u_admin_01: { username: 'admin', pwd: 'Admin.2026' },
-  u_super_admin: { username: 'superadmin', pwd: 'Super.26' },
+  u_farmer_01: { username: 'farmer01', email: 'farmer01@shrimpmarket.th', pwd: 'Farm.2026' },
+  u_farmer_02: { username: 'farmer02', email: 'farmer02@shrimpmarket.th', pwd: 'Pond.2026' },
+  u_buyer_free: { username: 'buyerfree', email: 'buyerfree@shrimpmarket.th', pwd: 'Free.2026' },
+  u_buyer_pro: { username: 'buyerpro', email: 'buyerpro@shrimpmarket.th', pwd: 'Pro.2026' },
+  u_crew_01: { username: 'crew01', email: 'crew01@shrimpmarket.th', pwd: 'Crew.2026' },
+  u_transport_01: { username: 'trans01', email: 'trans01@shrimpmarket.th', pwd: 'Cold.2026' },
+  u_admin_01: { username: 'admin', email: 'admin@shrimpmarket.th', pwd: 'Admin@2026' },
+  u_super_admin: { username: 'superadmin', email: 'super@shrimpmarket.th', pwd: 'Super.2026' },
 };
 
 function hasLocalStorage() {
@@ -52,12 +53,14 @@ function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+// สร้างรายการผู้ใช้เริ่มต้นพร้อมแฮชรหัสผ่านและอีเมล
 function buildUsersWithAuth() {
   return clone(INITIAL_USERS).map((u) => {
-    const cred = SEED_CREDENTIALS[u.id] || { username: u.id, pwd: 'Demo.2026' };
+    const cred = SEED_CREDENTIALS[u.id] || { username: u.id, email: `${u.id}@shrimpmarket.th`, pwd: 'Demo.2026' };
     return {
       ...u,
       username: cred.username,
+      email: cred.email,
       passwordHash: hashPassword(cred.pwd, `seed_${u.id}`),
       failedAttempts: 0,
       lockedUntil: null,
@@ -65,9 +68,10 @@ function buildUsersWithAuth() {
   });
 }
 
+// สร้างสถานะเริ่มต้นทั้งหมดของระบบ ShrimpMarket
 export function createInitialState() {
   return {
-    version: 3,
+    version: 4,
     systemSettings: clone(INITIAL_SYSTEM_SETTINGS),
     provinces: clone(INITIAL_PROVINCES),
     costRates: clone(INITIAL_COST_RATES),
@@ -114,7 +118,7 @@ export function getState() {
   }
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== 3 || !Array.isArray(parsed.users)) {
+    if (!parsed || parsed.version !== 4 || !Array.isArray(parsed.users)) {
       const initial = createInitialState();
       saveState(initial);
       return clone(initial);

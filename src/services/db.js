@@ -13,13 +13,20 @@
  */
 
 import { getState, saveState } from '../core/store.js';
+import { registerAccount } from '../core/auth.js';
 import {
   createLotListing,
   sendRfq,
   transitionDealStatus,
   bookCrewForLot,
+  respondCrewBooking,
   recordHarvestActualWeighing,
   submitTransportQuote,
+  submitDealThreePartReview,
+  approveFarmVerification,
+  setBuyerProTier,
+  updateReferencePrice,
+  updateSystemSettings,
 } from '../core/workflow.js';
 import { getSupabaseClient } from './supabaseClient.js';
 
@@ -60,6 +67,7 @@ const USER_LOCAL_TO_UUID = {
   u_crew_01: '30000000-0000-4000-8000-000000000005',
   u_transport_01: '30000000-0000-4000-8000-000000000006',
   u_admin_01: '30000000-0000-4000-8000-000000000007',
+  u_super_admin: '30000000-0000-4000-8000-000000000008',
 };
 const UUID_TO_USER_LOCAL = Object.fromEntries(
   Object.entries(USER_LOCAL_TO_UUID).map(([k, v]) => [v, k]),
@@ -598,6 +606,172 @@ export function saveTransportQuote(providerUser, dealId, payload) {
       }]).then(() => {}).catch(() => {});
 
       client.from('deals').upsert([mapDealToDb(res.deal)]).then(() => {}).catch(() => {});
+    }
+  }
+  return res;
+}
+
+/**
+ * สมัครสมาชิกใหม่และบันทึกข้อมูลลงตาราง `users` และ `user_roles` ใน Supabase ทันที
+ */
+export function registerUser(payload) {
+  const res = registerAccount(payload);
+  if (res.ok && res.user) {
+    const client = getSupabaseClient();
+    if (client) {
+      const userUuid = ensureUuid(res.user.id, USER_LOCAL_TO_UUID);
+      const provUuid = LOCATION_CODE_TO_UUID[res.user.provinceId] || LOCATION_CODE_TO_UUID.chachoengsao;
+      client.from('users').upsert([{
+        id: userUuid,
+        display_name: res.user.name,
+        email: res.user.email || null,
+        phone: res.user.phone || null,
+        line_id: res.user.lineId || null,
+        province_id: provUuid,
+        is_active: true,
+        pdpa_consent_at: new Date().toISOString(),
+        is_sample: false,
+      }]).then(() => {
+        client.from('user_roles').insert([{ user_id: userUuid, role: res.user.role }]).then(() => {}).catch(() => {});
+      }).catch(() => {});
+    }
+  }
+  return res;
+}
+
+/**
+ * บันทึกเหตุการณ์ความปลอดภัยหรือการกระทำของแอดมินลงตาราง `admin_logs` ใน Supabase
+ */
+export function logAdminEventToSupabase(actorId, action, entity, detail) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const actorUuid = actorId ? ensureUuid(actorId, USER_LOCAL_TO_UUID) : null;
+  client.from('admin_logs').insert([{
+    actor_id: actorUuid,
+    action: String(action || 'ADMIN_ACTION'),
+    entity: String(entity || 'system'),
+    after_data: { detail: String(detail || '') },
+  }]).then(() => {}).catch(() => {});
+}
+
+/**
+ * ตอบรับหรือปฏิเสธคำขอจองทีมคนงาน และอัปเดตลงตาราง `crew_bookings`
+ */
+export function saveCrewBookingResponse(crewUser, bookingId, decision) {
+  const res = respondCrewBooking(crewUser, bookingId, decision);
+  if (res.ok) {
+    const client = getSupabaseClient();
+    if (client) {
+      const dbStatus = decision === 'Accepted' || decision === true ? 'accepted' : 'declined';
+      client.from('crew_bookings')
+        .update({
+          status: dbStatus,
+          responded_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', ensureUuid(bookingId, BOOKING_LOCAL_TO_UUID))
+        .then(() => {}).catch(() => {});
+    }
+  }
+  return res;
+}
+
+/**
+ * บันทึกรีวิวแยก 3 ฝั่ง (ฟาร์ม / ทีมคนงาน / ผู้ขนส่ง) ลงตาราง `reviews` ใน Supabase
+ */
+export function saveDealReview(buyerUser, dealId, payload) {
+  const res = submitDealThreePartReview(buyerUser, dealId, payload);
+  if (res.ok) {
+    const client = getSupabaseClient();
+    if (client) {
+      const dealUuid = ensureUuid(dealId, DEAL_LOCAL_TO_UUID);
+      const reviewerUuid = ensureUuid(buyerUser?.id || 'u_buyer_pro', USER_LOCAL_TO_UUID);
+      const rows = [
+        { deal_id: dealUuid, reviewer_id: reviewerUuid, reviewee_type: 'farm', overall_rating: Number(payload.farmScore || 5), product_quality: Number(payload.farmScore || 5), comment: payload.comment || '' },
+        { deal_id: dealUuid, reviewer_id: reviewerUuid, reviewee_type: 'crew', overall_rating: Number(payload.crewScore || 5), comment: payload.comment || '' },
+        { deal_id: dealUuid, reviewer_id: reviewerUuid, reviewee_type: 'transport_provider', overall_rating: Number(payload.transportScore || 5), delivery_rating: Number(payload.transportScore || 5), comment: payload.comment || '' },
+      ];
+      client.from('reviews').insert(rows).then(() => {}).catch(() => {});
+    }
+  }
+  return res;
+}
+
+/**
+ * อนุมัติป้าย Verified ฟาร์ม พร้อมอัปเดตตาราง `farms` และ `admin_logs`
+ */
+export function saveFarmApproval(adminUser, farmerId) {
+  const res = approveFarmVerification(adminUser, farmerId);
+  if (res.ok) {
+    const client = getSupabaseClient();
+    if (client) {
+      const farmUuid = FARM_OWNER_TO_UUID[farmerId];
+      if (farmUuid) {
+        client.from('farms')
+          .update({
+            verification_status: 'verified',
+            verified_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', farmUuid)
+          .then(() => {}).catch(() => {});
+      }
+      logAdminEventToSupabase(adminUser?.id, 'APPROVE_FARM_VERIFIED', 'farms', `farmerId=${farmerId}`);
+    }
+  }
+  return res;
+}
+
+/**
+ * ปรับสิทธิ์ Buyer Free / Buyer Pro พร้อมบันทึกลง `admin_logs`
+ */
+export function saveBuyerProTier(adminUser, buyerId, tier) {
+  const res = setBuyerProTier(adminUser, buyerId, tier);
+  if (res.ok) {
+    logAdminEventToSupabase(adminUser?.id, 'SET_BUYER_TIER', 'subscriptions', `buyerId=${buyerId} -> ${tier}`);
+  }
+  return res;
+}
+
+/**
+ * อัปเดตราคากลางอ้างอิงลงตาราง `price_history` และ `admin_logs`
+ */
+export function saveReferencePrice(adminUser, refId, newPrice) {
+  const res = updateReferencePrice(adminUser, refId, newPrice);
+  if (res.ok) {
+    const state = getState();
+    const row = state.referencePrices.find((r) => r.id === refId);
+    const client = getSupabaseClient();
+    if (client && row) {
+      client.from('price_history').insert([{
+        price_kind: 'market_reference',
+        shrimp_type_id: SPECIES_CODE_TO_UUID[row.speciesId] || SPECIES_CODE_TO_UUID.whiteleg,
+        size_label: row.sizeLabel,
+        price_avg: Number(row.refPricePerKg),
+        price_date: row.date || new Date().toISOString().slice(0, 10),
+        is_sample: false,
+      }]).then(() => {}).catch(() => {});
+      logAdminEventToSupabase(adminUser?.id, 'UPDATE_REF_PRICE', 'price_history', `${row.sizeLabel}: ${row.refPricePerKg} บ./กก.`);
+    }
+  }
+  return res;
+}
+
+/**
+ * บันทึกค่าพารามิเตอร์ระบบ (เฉพาะ Super Admin) ลง `system_settings` และ `admin_logs`
+ */
+export function saveSystemSettings(superAdminUser, payload) {
+  const res = updateSystemSettings(superAdminUser, payload);
+  if (res.ok) {
+    const client = getSupabaseClient();
+    if (client) {
+      const entries = Object.entries(res.settings).map(([key, value]) => ({
+        key,
+        value,
+        updated_at: new Date().toISOString(),
+      }));
+      client.from('system_settings').upsert(entries).then(() => {}).catch(() => {});
+      logAdminEventToSupabase(superAdminUser?.id, 'UPDATE_SYSTEM_SETTINGS', 'system_settings', JSON.stringify(payload));
     }
   }
   return res;

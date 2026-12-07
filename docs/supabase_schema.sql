@@ -1052,7 +1052,8 @@ INSERT INTO public.users (id, display_name, email, phone, line_id, province_id, 
   ('30000000-0000-4000-8000-000000000004', 'บจก. ซีฟู้ดเซ็นทรัล เทรดดิ้ง', 'buyerpro@shrimpmarket.th', '082-999-8877', '@seafoodcentral_pro', '10000000-0000-4000-8000-000000000004', true, now(), true),
   ('30000000-0000-4000-8000-000000000005', 'ทีมจับกุ้งบางปะกงมืออาชีพ', 'crew01@shrimpmarket.th', '084-555-6677', '@crew_bangpakong', '10000000-0000-4000-8000-000000000001', true, now(), true),
   ('30000000-0000-4000-8000-000000000006', 'อีสเทิร์น โคลด์เชน โลจิสติกส์', 'trans01@shrimpmarket.th', '085-777-8899', '@eastern_coldchain', '10000000-0000-4000-8000-000000000002', true, now(), true),
-  ('30000000-0000-4000-8000-000000000007', 'ทีมปฏิบัติการ ShrimpMarket', 'admin@shrimpmarket.th', '02-000-1122', '@shrimpmarket_oa', '10000000-0000-4000-8000-000000000004', true, now(), true);
+  ('30000000-0000-4000-8000-000000000007', 'ทีมปฏิบัติการ ShrimpMarket', 'admin@shrimpmarket.th', '02-000-1122', '@shrimpmarket_oa', '10000000-0000-4000-8000-000000000004', true, now(), true),
+  ('30000000-0000-4000-8000-000000000008', 'เจ้าของโครงการ ShrimpMarket (Super Admin)', 'super@shrimpmarket.th', '02-000-9999', '@shrimpmarket_owner', '10000000-0000-4000-8000-000000000004', true, now(), true);
 
 INSERT INTO public.user_roles (user_id, role) VALUES
   ('30000000-0000-4000-8000-000000000001', 'farmer'),
@@ -1061,7 +1062,8 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('30000000-0000-4000-8000-000000000004', 'buyer'),
   ('30000000-0000-4000-8000-000000000005', 'crew_leader'),
   ('30000000-0000-4000-8000-000000000006', 'transport_provider'),
-  ('30000000-0000-4000-8000-000000000007', 'admin');
+  ('30000000-0000-4000-8000-000000000007', 'admin'),
+  ('30000000-0000-4000-8000-000000000008', 'super_admin');
 
 -- 5.4 Farms, Verifications, Ponds, Buyer Profiles
 INSERT INTO public.farms (id, owner_id, farm_name, owner_name, phone, line_id, province_id, farm_type, number_of_ponds, capacity_kg_per_cycle, verification_status, verified_at, rating_avg, rating_count, is_sample) VALUES
@@ -1130,12 +1132,23 @@ INSERT INTO public.provider_service_areas (provider_id, location_id) VALUES
 INSERT INTO public.shipping_quotes (id, provider_id, deal_id, rfq_id, origin_location_id, destination_location_id, distance_km, est_travel_hours, weight_kg, transport_cost, ice_cost, packaging_cost, temperature_requirement, is_estimate, status) VALUES
   ('81000000-0000-4000-8000-000000000001', '80000000-0000-4000-8000-000000000001', '61000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', 82, 2.1, 1500, 2800, 2250, 3500, '2-4°C', false, 'accepted');
 
--- 5.9 Subscription Plans & System Settings
+-- 5.9 Price Sources & Market Reference Price History (30, 40, 50, 60 ตัว/กก.)
+INSERT INTO public.price_sources (id, name, organization, market_name, is_active) VALUES
+  ('90000000-0000-4000-8000-000000000001', 'ราคากลางกรมการค้าภายใน', 'กรมการค้าภายใน กระทรวงพาณิชย์', 'ตลาดทะเลไทย สมุทรสาคร', true);
+
+INSERT INTO public.price_history (price_kind, shrimp_type_id, size_label, price_min, price_max, price_avg, province_id, market_name, price_date, source_id, is_sample) VALUES
+  ('market_reference', '20000000-0000-4000-8000-000000000001', '30 ตัว/กก.', 210, 220, 215, '10000000-0000-4000-8000-000000000003', 'ตลาดทะเลไทย สมุทรสาคร', '2026-12-07', '90000000-0000-4000-8000-000000000001', true),
+  ('market_reference', '20000000-0000-4000-8000-000000000001', '40 ตัว/กก.', 170, 180, 175, '10000000-0000-4000-8000-000000000003', 'ตลาดทะเลไทย สมุทรสาคร', '2026-12-07', '90000000-0000-4000-8000-000000000001', true),
+  ('market_reference', '20000000-0000-4000-8000-000000000001', '50 ตัว/กก.', 154, 162, 158, '10000000-0000-4000-8000-000000000003', 'ตลาดทะเลไทย สมุทรสาคร', '2026-12-07', '90000000-0000-4000-8000-000000000001', true),
+  ('market_reference', '20000000-0000-4000-8000-000000000001', '60 ตัว/กก.', 138, 146, 142, '10000000-0000-4000-8000-000000000003', 'ตลาดทะเลไทย สมุทรสาคร', '2026-12-07', '90000000-0000-4000-8000-000000000001', true);
+
+-- 5.10 Subscription Plans & System Settings
 INSERT INTO public.subscription_plans (code, name, audience, price_per_month, first_month_price, rfq_monthly_quota, demand_post_limit, early_access_hours, preharvest_visible_days, price_history_days, compare_farms_max, is_active) VALUES
-  ('buyer_free', 'Buyer Free', 'buyer', 0, 0, 5, 2, 0, 7, 30, 1, true),
-  ('buyer_pro', 'Buyer Pro', 'buyer', 490, 245, null, null, 24, 30, 365, 5, true);
+  ('buyer_free', 'Buyer Free', 'buyer', 0, 0, 3, 2, 0, 7, 30, 1, true),
+  ('buyer_pro', 'Buyer Pro', 'buyer', 490, 290, null, null, 12, 30, 365, 5, true);
 
 INSERT INTO public.system_settings (key, value, description) VALUES
   ('crew_response_timeout_hours', '24'::jsonb, 'ทีมคนงานต้องตอบรับการจองภายใน (ชั่วโมง)'),
   ('freshness_max_transit_hours', '6'::jsonb, 'ระยะเวลาขนส่งสูงสุดก่อนแจ้งเตือนความสด (ชั่วโมง)'),
-  ('free_buyer_rfq_quota_per_month', '5'::jsonb, 'โควตา RFQ รายเดือนสำหรับ Buyer Free');
+  ('free_buyer_rfq_quota_per_month', '3'::jsonb, 'โควตา RFQ รายเดือนสำหรับ Buyer Free'),
+  ('partner_transport_fee_per_deal', '150'::jsonb, 'ค่าประสานงานขนส่งพันธมิตร (บาท/ดีล)');

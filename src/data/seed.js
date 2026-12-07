@@ -178,6 +178,7 @@ export const INITIAL_COST_RATES = {
 };
 
 export const INITIAL_REFERENCE_PRICES = [
+  { id: 'ref_00', speciesId: 'whiteleg', sizeLabel: '30 ตัว/กก.', minPcs: 28, maxPcs: 33, refPricePerKg: 215, source: 'กรมการค้าภายใน กระทรวงพาณิชย์', date: '2026-12-07', history: [206, 209, 210, 212, 214, 215] },
   { id: 'ref_01', speciesId: 'whiteleg', sizeLabel: '40 ตัว/กก.', minPcs: 38, maxPcs: 42, refPricePerKg: 175, source: 'กรมการค้าภายใน กระทรวงพาณิชย์', date: '2026-12-07', history: [170, 172, 171, 174, 176, 175] },
   { id: 'ref_02', speciesId: 'whiteleg', sizeLabel: '50 ตัว/กก.', minPcs: 45, maxPcs: 55, refPricePerKg: 158, source: 'กรมการค้าภายใน / ตลาดทะเลไทย', date: '2026-12-07', history: [152, 155, 154, 156, 159, 158] },
   { id: 'ref_03', speciesId: 'whiteleg', sizeLabel: '60 ตัว/กก.', minPcs: 56, maxPcs: 65, refPricePerKg: 142, source: 'ตลาดทะเลไทย สมุทรสาคร', date: '2026-12-07', history: [138, 140, 141, 139, 143, 142] },

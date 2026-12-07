@@ -1,20 +1,26 @@
 /**
- * ShrimpMarket — Strict Authentication, Password Policy & Security Engine
+ * ShrimpMarket — ระบบยืนยันตัวตน นโยบายรหัสผ่าน และความปลอดภัย (Authentication & Security Engine)
  *
- * Enforces:
- * 1. Strict Password Policy: length 8–10 characters ONLY + English letter + Digit + Special char (no spaces)
- * 2. Account Lockout: 3 consecutive wrong passwords -> 5-minute temporary lock with countdown + Security Log
- * 3. Encoded Session Token (sessionStorage + localStorage fallback) with Role Isolation
- * 4. 6 Demo Quick-Login Accounts for Hackathon testing (manual login enforces full security)
+ * แยกมาตรฐานความปลอดภัยชัดเจน 2 ระดับ:
+ * 1. ผู้ใช้ทั่วไป (Farmer, Buyer, Crew Leader, Transport Provider):
+ *    - สมัครสมาชิกด้วยชื่อ/ชื่อฟาร์ม + อีเมลหรือเบอร์โทร + รหัสผ่านขั้นต่ำ 6 ตัวอักษร
+ *    - เข้าสู่ระบบได้ด้วย อีเมล เบอร์โทร หรือชื่อผู้ใช้ และมีปุ่ม Quick Test Login เฉพาะ 4 บทบาทหน้าบ้าน
+ * 2. ผู้ดูแลระบบ (Admin & Super Admin — ช่องทาง /admin-login เท่านั้น):
+ *    - บังคับล็อกอินด้วย Email และ Password เท่านั้น (ห้ามใช้ Quick Login)
+ *    - รหัสผ่านต้องมีความยาว 8–10 ตัวอักษร มีตัวอักษรอังกฤษ + ตัวเลข + อักขระพิเศษ (ห้ามมีช่องว่าง)
+ *    - กรอกรหัสผ่านผิดติดต่อกัน 3 ครั้ง -> ล็อกบัญชีชั่วคราว 5 นาที พร้อมนับถอยหลังและบันทึกลง admin_logs
  */
 
 import { getState, saveState, uid } from './store.js';
 
-export const SESSION_STORAGE_KEY = 'shrimpmarket_secure_session_v3';
+export const SESSION_STORAGE_KEY = 'shrimpmarket_secure_session_v4';
 export const MAX_FAILED_ATTEMPTS = 3;
-export const LOCKOUT_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+export const LOCKOUT_DURATION_MS = 5 * 60 * 1000; // ล็อกบัญชีชั่วคราว 5 นาที
+export const ADMIN_ROLES = Object.freeze(['admin', 'super_admin']);
 
-// Pure-JS lightweight deterministic hash (works identically in Browser & JSC/Node)
+/**
+ * แฮชรหัสผ่านด้วยฟังก์ชันแบบ Deterministic (ทำงานได้เหมือนกันทั้งบน Browser และ JSC)
+ */
 export function hashPassword(password, salt = 'sm_salt_2026') {
   const input = `${salt}::${String(password)}`;
   let h1 = 0xdeadbeef ^ input.length;
@@ -30,6 +36,9 @@ export function hashPassword(password, salt = 'sm_salt_2026') {
   return `smh1$${salt}$${hex}`;
 }
 
+/**
+ * ตรวจสอบรหัสผ่านกับค่าแฮชที่จัดเก็บไว้
+ */
 export function verifyPassword(password, storedHash) {
   if (!storedHash || typeof storedHash !== 'string') return false;
   const parts = storedHash.split('$');
@@ -38,12 +47,27 @@ export function verifyPassword(password, storedHash) {
 }
 
 /**
- * Strict Password Validation:
- * - Length strictly 8 to 10 characters
- * - At least 1 English letter (A-Z or a-z)
- * - At least 1 Digit (0-9)
- * - At least 1 Special character (e.g. . _ @ # ! $)
- * - No whitespace
+ * ตรวจสอบความแข็งแรงรหัสผ่านสำหรับผู้ใช้ทั่วไป (ขั้นต่ำ 6 ตัวอักษร และไม่มีช่องว่าง)
+ */
+export function validateUserPassword(password) {
+  const pwd = String(password || '');
+  const rules = {
+    minLength: pwd.length >= 6,
+    noSpace: !/\s/.test(pwd),
+  };
+  const errors = [];
+  if (!rules.minLength) errors.push('รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษรขึ้นไป');
+  if (!rules.noSpace) errors.push('ห้ามมีช่องว่างในรหัสผ่าน');
+  return { valid: errors.length === 0, rules, errors };
+}
+
+/**
+ * ตรวจสอบความแข็งแรงรหัสผ่านมาตรฐานสูงสำหรับ Admin / Super Admin:
+ * - ความยาว 8 ถึง 10 ตัวอักษรเท่านั้น
+ * - มีตัวอักษรภาษาอังกฤษ (A–Z หรือ a–z) อย่างน้อย 1 ตัว
+ * - มีตัวเลข (0–9) อย่างน้อย 1 ตัว
+ * - มีอักขระพิเศษอย่างน้อย 1 ตัว (เช่น . _ @ # ! $)
+ * - ห้ามมีช่องว่าง
  */
 export function validatePassword(password) {
   const pwd = String(password || '');
@@ -109,24 +133,43 @@ function readSessionToken() {
   return memorySessionToken;
 }
 
-function appendSecurityLog(state, event, actor, detail) {
+function appendSecurityLog(state, event, actor, detail, alsoAdminLog = false) {
+  const nowIso = new Date().toISOString();
   if (!Array.isArray(state.securityLogs)) state.securityLogs = [];
   state.securityLogs.unshift({
     id: uid('sec'),
     event,
     actor,
     detail,
-    at: new Date().toISOString(),
+    at: nowIso,
   });
   if (state.securityLogs.length > 100) state.securityLogs.length = 100;
+
+  if (alsoAdminLog) {
+    if (!Array.isArray(state.adminLogs)) state.adminLogs = [];
+    state.adminLogs.unshift({
+      id: uid('log'),
+      actor,
+      action: event,
+      detail,
+      at: nowIso,
+      is_sample: false,
+    });
+  }
 }
 
+/**
+ * ลบฟิลด์ passwordHash ก่อนส่งข้อมูลผู้ใช้ไปแสดงผลบน UI
+ */
 export function sanitizeUser(user) {
   if (!user) return null;
   const { passwordHash, ...safe } = user;
   return safe;
 }
 
+/**
+ * ดึงข้อมูลผู้ใช้ที่กำลังเข้าสู่ระบบอยู่ในเซสชันปัจจุบัน
+ */
 export function getCurrentSessionUser() {
   const token = readSessionToken();
   const payload = decodeToken(token);
@@ -136,47 +179,68 @@ export function getCurrentSessionUser() {
   return sanitizeUser(user);
 }
 
+/**
+ * ออกจากระบบและล้างเซสชันปัจจุบัน
+ */
 export function logout() {
   const current = getCurrentSessionUser();
   if (current) {
     const state = getState();
-    appendSecurityLog(state, 'LOGOUT', current.username || current.name, `ออกจากระบบ (${current.role})`);
+    appendSecurityLog(state, 'LOGOUT', current.email || current.username || current.name, `ออกจากระบบ (${current.role})`);
     saveState(state);
   }
   writeSessionToken(null);
   return { ok: true };
 }
 
-export function registerAccount({ username, name, phone, provinceId, role, password }) {
+/**
+ * สมัครสมาชิกใหม่สำหรับผู้ใช้ทั่วไป (Farmer, Buyer, Crew Leader, Transport Provider)
+ * รองรับการสมัครด้วยเบอร์โทรหรืออีเมล และรหัสผ่านขั้นต่ำ 6 ตัวอักษร
+ */
+export function registerAccount({ username, email, name, phone, contact, provinceId, role, password }) {
   const allowedRoles = ['farmer', 'buyer', 'crew_leader', 'transport_provider'];
   if (!allowedRoles.includes(role)) {
     return { ok: false, error: 'ไม่สามารถสมัครสิทธิ์ Admin ด้วยตนเองได้ กรุณาเลือกบทบาทที่อนุญาต' };
   }
-  const cleanUser = String(username || '').trim().toLowerCase();
+
+  const rawContact = String(contact || email || phone || username || '').trim();
+  const isEmail = rawContact.includes('@');
+  const cleanEmail = String(email || (isEmail ? rawContact : '')).trim().toLowerCase();
+  const cleanPhone = String(phone || (!isEmail ? rawContact : '')).trim();
+  const cleanUser = String(username || cleanEmail || cleanPhone).trim().toLowerCase();
+
   if (cleanUser.length < 3) {
-    return { ok: false, error: 'ชื่อผู้ใช้งานต้องมีอย่างน้อย 3 ตัวอักษร' };
+    return { ok: false, error: 'กรุณากรอกเบอร์โทรศัพท์หรืออีเมลที่ถูกต้อง (อย่างน้อย 3 ตัวอักษร)' };
   }
-  const pwdCheck = validatePassword(password);
+
+  const pwdCheck = validateUserPassword(password);
   if (!pwdCheck.valid) {
     return { ok: false, error: pwdCheck.errors[0], errors: pwdCheck.errors };
   }
 
   const state = getState();
-  if (state.users.some((u) => String(u.username || '').toLowerCase() === cleanUser)) {
-    return { ok: false, error: 'ชื่อผู้ใช้งานนี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น' };
+  const duplicated = state.users.some(
+    (u) =>
+      String(u.username || '').toLowerCase() === cleanUser ||
+      (cleanEmail && String(u.email || '').toLowerCase() === cleanEmail) ||
+      (cleanPhone && String(u.phone || '').replace(/[-\s]/g, '') === cleanPhone.replace(/[-\s]/g, '') && cleanPhone.length >= 9)
+  );
+  if (duplicated) {
+    return { ok: false, error: 'อีเมล เบอร์โทร หรือชื่อผู้ใช้งานนี้ถูกใช้แล้ว กรุณาเข้าสู่ระบบแทน' };
   }
 
   const salt = `u_${Date.now().toString(36)}`;
   const newUser = {
     id: uid('usr'),
     username: cleanUser,
+    email: cleanEmail || `${cleanUser.replace(/[^a-z0-9]/g, '')}@shrimpmarket.local`,
     passwordHash: hashPassword(password, salt),
     role,
     tier: role === 'buyer' ? 'free' : undefined,
     name: String(name || cleanUser).trim(),
     contactName: String(name || cleanUser).trim(),
-    phone: String(phone || '080-000-0000').trim(),
-    lineId: `@${cleanUser}`,
+    phone: cleanPhone || '080-000-0000',
+    lineId: `@${cleanUser.replace(/[^a-z0-9_]/g, '').slice(0, 16) || 'shrimp_user'}`,
     provinceId: provinceId || 'chachoengsao',
     verified: false,
     rfqUsedThisMonth: 0,
@@ -188,7 +252,7 @@ export function registerAccount({ username, name, phone, provinceId, role, passw
   };
 
   state.users.push(newUser);
-  appendSecurityLog(state, 'REGISTER', cleanUser, `สมัครสมาชิกใหม่บทบาท ${role}`);
+  appendSecurityLog(state, 'REGISTER', newUser.email, `สมัครสมาชิกใหม่บทบาท ${role}`);
   saveState(state);
 
   const token = encodeToken({ userId: newUser.id, role: newUser.role, issuedAt: Date.now() });
@@ -196,32 +260,58 @@ export function registerAccount({ username, name, phone, provinceId, role, passw
   return { ok: true, user: sanitizeUser(newUser) };
 }
 
-export function loginWithCredentials({ username, password, now = Date.now() }) {
-  const cleanUser = String(username || '').trim().toLowerCase();
+/**
+ * เข้าสู่ระบบด้วยอีเมล / เบอร์โทร / ชื่อผู้ใช้ และรหัสผ่าน
+ * - หาก adminOnly = true (หน้า /admin-login): อนุญาตเฉพาะ Admin/Super Admin และบังคับตรวจสอบด้วย Email + รหัสผ่าน
+ * - หากกรอกรหัสผ่านผิด 3 ครั้งติดต่อกัน จะล็อกบัญชีชั่วคราว 5 นาที และบันทึกลง admin_logs
+ */
+export function loginWithCredentials({ username, email, password, adminOnly = false, now = Date.now() }) {
+  const cleanInput = String(email || username || '').trim().toLowerCase();
+  const normalizedPhone = cleanInput.replace(/[-\s]/g, '');
   const state = getState();
-  const user = state.users.find((u) => String(u.username || '').toLowerCase() === cleanUser);
+
+  const user = state.users.find((u) => {
+    const matchEmail = u.email && String(u.email).toLowerCase() === cleanInput;
+    const matchUsername = u.username && String(u.username).toLowerCase() === cleanInput;
+    const matchPhone = !adminOnly && u.phone && String(u.phone).replace(/[-\s]/g, '') === normalizedPhone && normalizedPhone.length >= 9;
+    return adminOnly ? (matchEmail || matchUsername) : (matchEmail || matchUsername || matchPhone);
+  });
 
   if (!user) {
-    appendSecurityLog(state, 'LOGIN_FAILED', cleanUser || 'unknown', 'ไม่พบชื่อผู้ใช้งานในระบบ');
+    appendSecurityLog(state, adminOnly ? 'ADMIN_LOGIN_FAILED' : 'LOGIN_FAILED', cleanInput || 'unknown', 'ไม่พบบัญชีผู้ใช้งานในระบบ', adminOnly);
     saveState(state);
-    return { ok: false, code: 'INVALID_CREDENTIALS', error: 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง' };
+    return { ok: false, code: 'INVALID_CREDENTIALS', error: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' };
   }
 
-  // Check active lockout BEFORE password verification
+  const isAdminAccount = ADMIN_ROLES.includes(user.role);
+  if (adminOnly && !isAdminAccount) {
+    appendSecurityLog(state, 'ADMIN_ACCESS_DENIED', cleanInput, 'บัญชีทั่วไปพยายามเข้าสู่ระบบผ่านช่องทาง Admin Portal', true);
+    saveState(state);
+    return { ok: false, code: 'FORBIDDEN_ROLE', error: 'ช่องทางนี้สำหรับผู้ดูแลระบบ (Admin / Super Admin) เท่านั้น' };
+  }
+
+  // ตรวจสอบสถานะการล็อกบัญชีก่อนตรวจรหัสผ่าน
   if (user.lockedUntil && now < user.lockedUntil) {
     const remainingSec = Math.ceil((user.lockedUntil - now) / 1000);
-    appendSecurityLog(state, 'LOGIN_BLOCKED_LOCKED', user.username, `พยายามเข้าสู่ระบบขณะบัญชีถูกล็อก (เหลือ ${remainingSec} วินาที)`);
+    appendSecurityLog(
+      state,
+      isAdminAccount ? 'ADMIN_LOGIN_BLOCKED_LOCKED' : 'LOGIN_BLOCKED_LOCKED',
+      user.email || user.username,
+      `พยายามเข้าสู่ระบบขณะบัญชีถูกล็อก (เหลือ ${remainingSec} วินาที)`,
+      isAdminAccount
+    );
     saveState(state);
     return {
       ok: false,
       code: 'ACCOUNT_LOCKED',
       lockedUntil: user.lockedUntil,
       remainingSec,
+      adminLocked: isAdminAccount,
       error: `บัญชีถูกล็อกชั่วคราวเนื่องจากกรอกรหัสผ่านผิดครบ ${MAX_FAILED_ATTEMPTS} ครั้ง กรุณารออีก ${Math.floor(remainingSec / 60)}:${String(remainingSec % 60).padStart(2, '0')} นาที`,
     };
   }
 
-  // Auto-clear expired lockout
+  // ปลดล็อกอัตโนมัติเมื่อครบกำหนด 5 นาที
   if (user.lockedUntil && now >= user.lockedUntil) {
     user.lockedUntil = null;
     user.failedAttempts = 0;
@@ -232,18 +322,31 @@ export function loginWithCredentials({ username, password, now = Date.now() }) {
     user.failedAttempts = Number(user.failedAttempts || 0) + 1;
     if (user.failedAttempts >= MAX_FAILED_ATTEMPTS) {
       user.lockedUntil = now + LOCKOUT_DURATION_MS;
-      appendSecurityLog(state, 'ACCOUNT_LOCKED', user.username, `กรอกรหัสผ่านผิดครบ ${MAX_FAILED_ATTEMPTS} ครั้ง ล็อกบัญชี 5 นาที`);
+      appendSecurityLog(
+        state,
+        isAdminAccount ? 'ADMIN_ACCOUNT_LOCKED' : 'ACCOUNT_LOCKED',
+        user.email || user.username,
+        `กรอกรหัสผ่านผิดครบ ${MAX_FAILED_ATTEMPTS} ครั้ง ล็อกบัญชีชั่วคราว 5 นาที`,
+        isAdminAccount
+      );
       saveState(state);
       return {
         ok: false,
         code: 'ACCOUNT_LOCKED',
         lockedUntil: user.lockedUntil,
         remainingSec: Math.ceil(LOCKOUT_DURATION_MS / 1000),
+        adminLocked: isAdminAccount,
         error: `กรอกรหัสผ่านผิดครบ ${MAX_FAILED_ATTEMPTS} ครั้ง บัญชีถูกล็อกชั่วคราวเป็นเวลา 5 นาที`,
       };
     }
     const left = MAX_FAILED_ATTEMPTS - user.failedAttempts;
-    appendSecurityLog(state, 'LOGIN_FAILED', user.username, `รหัสผ่านไม่ถูกต้อง (ครั้งที่ ${user.failedAttempts}/${MAX_FAILED_ATTEMPTS})`);
+    appendSecurityLog(
+      state,
+      isAdminAccount ? 'ADMIN_LOGIN_FAILED' : 'LOGIN_FAILED',
+      user.email || user.username,
+      `รหัสผ่านไม่ถูกต้อง (ครั้งที่ ${user.failedAttempts}/${MAX_FAILED_ATTEMPTS})`,
+      isAdminAccount
+    );
     saveState(state);
     return {
       ok: false,
@@ -253,10 +356,16 @@ export function loginWithCredentials({ username, password, now = Date.now() }) {
     };
   }
 
-  // Login success
+  // เข้าสู่ระบบสำเร็จ
   user.failedAttempts = 0;
   user.lockedUntil = null;
-  appendSecurityLog(state, 'LOGIN_SUCCESS', user.username, `เข้าสู่ระบบสำเร็จ (${user.role}${user.tier ? `/${user.tier}` : ''})`);
+  appendSecurityLog(
+    state,
+    isAdminAccount ? 'ADMIN_LOGIN_SUCCESS' : 'LOGIN_SUCCESS',
+    user.email || user.username,
+    `เข้าสู่ระบบสำเร็จ (${user.role}${user.tier ? `/${user.tier}` : ''})`,
+    isAdminAccount
+  );
   saveState(state);
 
   const token = encodeToken({ userId: user.id, role: user.role, issuedAt: now });
@@ -264,13 +373,20 @@ export function loginWithCredentials({ username, password, now = Date.now() }) {
   return { ok: true, user: sanitizeUser(user) };
 }
 
+/**
+ * เข้าสู่ระบบทดสอบด่วน (Quick Test Login) — อนุญาตเฉพาะ 4 บทบาทหน้าบ้านเท่านั้น
+ * ไม่อนุญาตให้ใช้กับบัญชี Admin หรือ Super Admin เด็ดขาด
+ */
 export function quickDemoLogin(userId) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) return { ok: false, error: 'ไม่พบบัญชีทดสอบ' };
+  if (ADMIN_ROLES.includes(user.role)) {
+    return { ok: false, error: 'บัญชี Admin และ Super Admin ต้องเข้าสู่ระบบด้วยอีเมลและรหัสผ่านเท่านั้น' };
+  }
   user.failedAttempts = 0;
   user.lockedUntil = null;
-  appendSecurityLog(state, 'DEMO_QUICK_LOGIN', user.username, `เข้าสู่ระบบทดสอบด่วน (${user.role}${user.tier ? `/${user.tier}` : ''})`);
+  appendSecurityLog(state, 'DEMO_QUICK_LOGIN', user.email || user.username, `เข้าสู่ระบบทดสอบด่วน (${user.role}${user.tier ? `/${user.tier}` : ''})`);
   saveState(state);
   const token = encodeToken({ userId: user.id, role: user.role, issuedAt: Date.now() });
   writeSessionToken(token);

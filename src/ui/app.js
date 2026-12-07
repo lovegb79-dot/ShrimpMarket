@@ -1,16 +1,14 @@
 /**
- * ShrimpMarket — Flagship Application Controller
- * - Strict Auth Gate: Public Landing Page ONLY when logged out (zero internal menus visible)
- * - Strict Role-Based Workspace: Sidebar + Mobile Bottom Nav showing ONLY the logged-in role's tools
- * - ZERO Emojis / Vector Icons ONLY (src/ui/icons.js)
- * - NO Payment & NO Cart
+ * ShrimpMarket — ตัวควบคุมหลักของแอปพลิเคชัน (Application Controller)
+ * - Public Marketplace First: เปิดมาเป็นตลาดกลางซื้อขายกุ้งออนไลน์ 5 แท็บทันที (ตลาดล็อตกุ้ง, คำนวณต้นทุน, ทีมคนงาน, ขนส่ง, ราคากลาง)
+ * - แยกช่องทางเข้าสู่ระบบผู้ใช้ทั่วไป (รหัสผ่าน >= 6 ตัวอักษร + Quick Login 4 บทบาท) กับ Admin Portal (/admin-login บังคับ Email+Password 8-10 ตัวอักษร ล็อก 5 นาทีเมื่อผิด 3 ครั้ง)
+ * - เชื่อมต่อ Supabase Real-time Database และใช้ Vector SVG Icons เท่านั้น (ห้ามใช้ Emoji, ไม่มีตะกร้าสินค้า/ชำระเงิน)
  */
 
 import { getState, buildCsv } from '../core/store.js';
 import {
   getCurrentSessionUser,
-  validatePassword,
-  registerAccount,
+  validateUserPassword,
   loginWithCredentials,
   quickDemoLogin,
   logout,
@@ -20,31 +18,34 @@ import {
   createBuyerDemand,
   requestBuyerProUpgrade,
   buildLineContactMessage,
-  respondCrewBooking,
-  submitDealThreePartReview,
-  approveFarmVerification,
-  setBuyerProTier,
   addProvince,
-  updateReferencePrice,
-  updateSystemSettings,
   getSpecies,
 } from '../core/workflow.js';
 import {
+  registerUser,
+  logAdminEventToSupabase,
   createLot,
   createRFQ,
   updateDealStatus,
   createWorkforceBooking,
+  saveCrewBookingResponse,
   saveHarvestWeighing,
   saveTransportQuote,
+  saveDealReview,
+  saveFarmApproval,
+  saveBuyerProTier,
+  saveReferencePrice,
+  saveSystemSettings,
   syncFromSupabase,
   subscribeToRealtimeChanges,
 } from '../services/db.js';
 import { icon } from './icons.js';
-import { HERO_SLIDES, renderLandingPage } from './views_landing.js';
+import { renderLandingPage } from './views_landing.js';
 import { getMenusForUser, renderPortalContent } from './views_portal.js';
 
 const uiState = {
-  heroSlideIdx: 0,
+  publicTab: 'public_market',
+  publicFilters: { speciesId: 'all', provinceId: 'all', listingType: 'all', search: '' },
   activeTab: null,
   filters: { speciesId: 'all', provinceId: 'all', search: '' },
   calc: {
@@ -123,14 +124,11 @@ export function renderApp() {
   const state = getState();
   const user = getCurrentSessionUser();
 
-  // STRICT AUTH GATE: Logged-out visitors see ONLY the Public Landing Page
+  // หน้าสาธารณะ (Public Marketplace First): เปิดมาเป็นตลาดกลางซื้อขายกุ้ง 5 แท็บทันที
   if (!user) {
-    root.innerHTML = renderLandingPage(state, uiState.heroSlideIdx);
-    startHeroSliderTimer();
+    root.innerHTML = renderLandingPage(state, uiState.publicTab, uiState.publicFilters, uiState.calc);
     return;
   }
-
-  stopHeroSliderTimer();
 
   const menus = getMenusForUser(user);
   if (!uiState.activeTab || !menus.some((m) => m.id === uiState.activeTab)) {
@@ -199,34 +197,9 @@ export function renderApp() {
   `;
 }
 
-function startHeroSliderTimer() {
-  if (uiState.sliderTimerId) return;
-  uiState.sliderTimerId = setInterval(() => {
-    if (getCurrentSessionUser()) {
-      stopHeroSliderTimer();
-      return;
-    }
-    uiState.heroSlideIdx = (uiState.heroSlideIdx + 1) % HERO_SLIDES.length;
-    updateHeroSlideClasses();
-  }, 5500);
-}
-
-function stopHeroSliderTimer() {
-  if (uiState.sliderTimerId) {
-    clearInterval(uiState.sliderTimerId);
-    uiState.sliderTimerId = null;
-  }
-}
-
-function updateHeroSlideClasses() {
-  document.querySelectorAll('.hero-slide').forEach((el, idx) => {
-    el.classList.toggle('is-active', idx === uiState.heroSlideIdx);
-  });
-  document.querySelectorAll('.slider-dot').forEach((el, idx) => {
-    el.classList.toggle('is-active', idx === uiState.heroSlideIdx);
-  });
-}
-
+/**
+ * เปิดหน้าต่างเข้าสู่ระบบและสมัครสมาชิกสำหรับผู้ใช้ทั่วไป (4 บทบาทหน้าบ้าน)
+ */
 function openAuthModal(defaultTab = 'login') {
   const state = getState();
   const provOpts = state.provinces.map((p) => `<option value="${p.id}">${p.nameTh}</option>`).join('');
@@ -241,25 +214,24 @@ function openAuthModal(defaultTab = 'login') {
 
     <form id="loginForm" ${defaultTab === 'login' ? '' : 'hidden'}>
       <div class="form-group">
-        <label class="form-label" for="loginUsername">ชื่อผู้ใช้งาน (Username)</label>
-        <input id="loginUsername" class="form-control" autocomplete="username" placeholder="เช่น farmer01, buyerpro" required />
+        <label class="form-label" for="loginUsername">อีเมล เบอร์โทรศัพท์ หรือชื่อผู้ใช้</label>
+        <input id="loginUsername" class="form-control" autocomplete="username" placeholder="เช่น farmer01@shrimpmarket.th หรือ 081-456-7890" required />
       </div>
       <div class="form-group">
-        <label class="form-label" for="loginPassword">รหัสผ่าน (8–10 ตัวอักษร)</label>
-        <input id="loginPassword" class="form-control" type="password" autocomplete="current-password" minlength="8" maxlength="10" required />
+        <label class="form-label" for="loginPassword">รหัสผ่าน</label>
+        <input id="loginPassword" class="form-control" type="password" autocomplete="current-password" minlength="6" required />
       </div>
       <button type="submit" class="btn btn--primary btn--block">${icon('log-in', 16)} <span>เข้าสู่ระบบ</span></button>
 
       <div style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-subtle);">
         <div style="font-size:0.8rem; font-weight:700; color:var(--ink-secondary); margin-bottom:6px;">
-          เข้าสู่ระบบทดสอบด่วนตามบทบาท (Demo Quick-Login)
+          เข้าสู่ระบบด่วนสำหรับทดสอบ (Quick Test Login — 4 บทบาทหน้าบ้าน)
         </div>
         <div class="demo-grid">
-          <button type="button" class="demo-btn" data-demo-login="u_farmer_01">Farmer (เกษตรกร)<span>farmer01 / Farm.2026</span></button>
-          <button type="button" class="demo-btn" data-demo-login="u_buyer_free">Buyer Free (ผู้ซื้อฟรี)<span>buyerfree / Free.2026</span></button>
-          <button type="button" class="demo-btn" data-demo-login="u_buyer_pro">Buyer Pro (ผู้ซื้อ Pro)<span>buyerpro / Pro.2026</span></button>
-          <button type="button" class="demo-btn" data-demo-login="u_crew_01">Crew Leader (ทีมจับ)<span>crew01 / Crew.2026</span></button>
-          <button type="button" class="demo-btn" data-demo-login="u_transport_01">Transport (รถห้องเย็น)<span>trans01 / Cold.2026</span></button>
+          <button type="button" class="demo-btn" data-demo-login="u_farmer_01">Farmer (เกษตรกร)<span>ฟาร์มบางปะกง</span></button>
+          <button type="button" class="demo-btn" data-demo-login="u_buyer_pro">Buyer (ผู้ซื้อ)<span>บจก. ซีฟู้ดเซ็นทรัล</span></button>
+          <button type="button" class="demo-btn" data-demo-login="u_crew_01">Crew Leader (ทีมคนงาน)<span>ทีมจับกุ้งบางปะกง</span></button>
+          <button type="button" class="demo-btn" data-demo-login="u_transport_01">Transport (ขนส่งห้องเย็น)<span>อีสเทิร์น โคลด์เชน</span></button>
         </div>
       </div>
     </form>
@@ -274,29 +246,53 @@ function openAuthModal(defaultTab = 'login') {
           <option value="transport_provider">ผู้ให้บริการขนส่งห้องเย็น (Transport Provider)</option>
         </select>
       </div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label" for="regUsername">ชื่อผู้ใช้งาน</label><input id="regUsername" class="form-control" required placeholder="อย่างน้อย 3 ตัวอักษร" /></div>
-        <div class="form-group"><label class="form-label" for="regName">ชื่อฟาร์ม / ชื่อกิจการ</label><input id="regName" class="form-control" required placeholder="เช่น ฟาร์มกุ้งฉะเชิงเทรา" /></div>
+      <div class="form-group">
+        <label class="form-label" for="regName">ชื่อ-นามสกุล หรือชื่อฟาร์ม/กิจการ</label>
+        <input id="regName" class="form-control" required placeholder="เช่น ฟาร์มกุ้งฉะเชิงเทรา หรือ คุณสมชาย" />
       </div>
       <div class="grid-2">
-        <div class="form-group"><label class="form-label" for="regPhone">เบอร์โทรศัพท์</label><input id="regPhone" class="form-control" required placeholder="08x-xxx-xxxx" /></div>
+        <div class="form-group"><label class="form-label" for="regContact">เบอร์โทรหรืออีเมล (ใช้เข้าสู่ระบบ)</label><input id="regContact" class="form-control" required placeholder="08x-xxx-xxxx หรือ email@..." /></div>
         <div class="form-group"><label class="form-label" for="regProvince">จังหวัด</label><select id="regProvince" class="form-control">${provOpts}</select></div>
       </div>
       <div class="form-group">
-        <label class="form-label" for="regPassword">ตั้งรหัสผ่าน (8–10 ตัวอักษรเท่านั้น)</label>
-        <input id="regPassword" class="form-control" type="password" minlength="8" maxlength="10" required placeholder="เช่น Farm.2026" />
+        <label class="form-label" for="regPassword">ตั้งรหัสผ่าน (ขั้นต่ำ 6 ตัวอักษร)</label>
+        <input id="regPassword" class="form-control" type="password" minlength="6" required placeholder="อย่างน้อย 6 ตัวอักษร (ไม่มีช่องว่าง)" />
       </div>
       <div id="pwdRuleChecklist" class="pwd-rules">
-        <div class="pwd-rule" data-rule="length">${icon('check-circle', 14)} <span>ความยาว 8 ถึง 10 ตัวอักษรเท่านั้น</span></div>
-        <div class="pwd-rule" data-rule="hasLetter">${icon('check-circle', 14)} <span>มีตัวอักษรภาษาอังกฤษ (A–Z หรือ a–z) อย่างน้อย 1 ตัว</span></div>
-        <div class="pwd-rule" data-rule="hasDigit">${icon('check-circle', 14)} <span>มีตัวเลข (0–9) อย่างน้อย 1 ตัว</span></div>
-        <div class="pwd-rule" data-rule="hasSpecial">${icon('check-circle', 14)} <span>มีอักขระพิเศษอย่างน้อย 1 ตัว (เช่น . _ @ # ! $)</span></div>
+        <div class="pwd-rule" data-rule="minLength">${icon('check-circle', 14)} <span>ความยาวอย่างน้อย 6 ตัวอักษรขึ้นไป</span></div>
+        <div class="pwd-rule" data-rule="noSpace">${icon('check-circle', 14)} <span>ไม่มีช่องว่างในรหัสผ่าน</span></div>
       </div>
-      <button type="submit" class="btn btn--coral btn--block">สมัครสมาชิกและเข้าสู่ระบบ</button>
+      <button type="submit" class="btn btn--coral btn--block">สมัครสมาชิกและเข้าสู่ระบบทันที</button>
     </form>
   `;
 
   openModal('เข้าสู่ระบบ / สมัครสมาชิก ShrimpMarket', html);
+}
+
+/**
+ * เปิดหน้าต่างเข้าสู่ระบบเฉพาะผู้ดูแลระบบ (Admin & Super Admin Portal)
+ * บังคับล็อกอินด้วย Email และ Password เท่านั้น ไม่มีปุ่มเข้าสู่ระบบด่วน
+ */
+function openAdminLoginModal() {
+  const html = `
+    <div class="alert alert--info" style="margin-bottom:14px;">
+      <strong>ช่องทางเฉพาะผู้ดูแลระบบ (Admin / Super Admin)</strong><br />
+      กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน (8–10 ตัวอักษร พร้อมอักขระพิเศษ) หากกรอกผิด 3 ครั้งระบบจะล็อกชั่วคราว 5 นาที
+    </div>
+    <div id="authErrorBox" class="alert alert--danger" hidden></div>
+    <form id="adminLoginForm">
+      <div class="form-group">
+        <label class="form-label" for="adminEmail">อีเมลผู้ดูแลระบบ (Email)</label>
+        <input id="adminEmail" class="form-control" type="email" autocomplete="username" placeholder="admin@shrimpmarket.th" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="adminPassword">รหัสผ่านผู้ดูแลระบบ (8–10 ตัวอักษร)</label>
+        <input id="adminPassword" class="form-control" type="password" autocomplete="current-password" minlength="8" maxlength="10" required />
+      </div>
+      <button type="submit" class="btn btn--primary btn--block">${icon('shield-check', 16)} <span>เข้าสู่ระบบ Admin Portal</span></button>
+    </form>
+  `;
+  openModal('Admin Portal — เข้าสู่ระบบผู้ดูแลระบบ', html);
 }
 
 function showAuthError(msg, lockedUntil = null) {
@@ -497,9 +493,22 @@ function bindEvents() {
     } else if (action === 'hero-next') {
       uiState.heroSlideIdx = (uiState.heroSlideIdx + 1) % HERO_SLIDES.length;
       updateHeroSlideClasses();
-    } else if (action === 'hero-slide-to') {
-      uiState.heroSlideIdx = Number(actionEl.dataset.slide || 0);
-      updateHeroSlideClasses();
+    } else if (action === 'public-tab') {
+      e.preventDefault();
+      uiState.publicTab = actionEl.dataset.tab || 'public_market';
+      renderApp();
+    } else if (action === 'public-calc-lot') {
+      const lot = state.lots.find((l) => l.id === actionEl.dataset.lotId);
+      if (lot) {
+        uiState.calc.weightKg = Math.min(1000, Math.max(lot.moqKg || 100, lot.estimatedVolumeKg - lot.reservedKg || 500));
+        uiState.calc.farmPricePerKg = lot.farmPricePerKg;
+        uiState.calc.originProvinceId = lot.provinceId;
+        uiState.publicTab = 'public_calculator';
+        renderApp();
+      }
+    } else if (action === 'open-admin-login') {
+      e.preventDefault();
+      openAdminLoginModal();
     } else if (action === 'calc-lot') {
       const lot = state.lots.find((l) => l.id === actionEl.dataset.lotId);
       if (lot) {
@@ -546,12 +555,12 @@ function bindEvents() {
       showToast(res.ok ? 'แจ้งความประสงค์อัปเกรด Pro ถึง Admin แล้ว' : res.error, res.ok ? 'success' : 'danger');
       renderApp();
     } else if (action === 'crew-respond') {
-      const res = respondCrewBooking(user, actionEl.dataset.bookingId, actionEl.dataset.decision);
+      const res = saveCrewBookingResponse(user, actionEl.dataset.bookingId, actionEl.dataset.decision);
       showToast(res.ok ? `อัปเดตงานจองเป็น ${actionEl.dataset.decision}` : res.error, res.ok ? 'success' : 'danger');
       renderApp();
     } else if (action === 'open-weighing') {
       openModal(
-        'บันทึกน้ำหนักชั่งจริงหน้าบ่อ (BR-07)',
+        'บันทึกน้ำหนักชั่งจริงหน้าบ่อ',
         `<form id="crewWeighingForm" data-booking-id="${actionEl.dataset.bookingId}">
           <div class="form-group"><label class="form-label">น้ำหนักชั่งจริงรวม (กก.)</label><input id="weighActualKg" class="form-control" type="number" value="2850" required /></div>
           <div class="form-group"><label class="form-label">เช็กลิสต์คุณภาพ</label><input id="weighQualityNote" class="form-control" value="เปลือกแข็ง กุ้งสด สะอาด ผ่านเกณฑ์" required /></div>
@@ -559,17 +568,17 @@ function bindEvents() {
         </form>`
       );
     } else if (action === 'admin-verify-farm') {
-      const res = approveFarmVerification(user, actionEl.dataset.userId);
+      const res = saveFarmApproval(user, actionEl.dataset.userId);
       showToast(res.ok ? 'อนุมัติป้าย ฟาร์ม Verified แล้ว' : res.error, res.ok ? 'success' : 'danger');
       renderApp();
     } else if (action === 'admin-set-tier') {
-      const res = setBuyerProTier(user, actionEl.dataset.userId, actionEl.dataset.tier);
+      const res = saveBuyerProTier(user, actionEl.dataset.userId, actionEl.dataset.tier);
       showToast(res.ok ? `อัปเดตสิทธิ์ผู้ซื้อเป็น ${actionEl.dataset.tier.toUpperCase()} แล้ว` : res.error, res.ok ? 'success' : 'danger');
       renderApp();
     } else if (action === 'admin-save-ref') {
       const inp = document.querySelector(`.ref-price-input[data-ref-id="${actionEl.dataset.refId}"]`);
       if (inp) {
-        const res = updateReferencePrice(user, actionEl.dataset.refId, inp.value);
+        const res = saveReferencePrice(user, actionEl.dataset.refId, inp.value);
         showToast(res.ok ? 'อัปเดตราคาตลาดอ้างอิงแล้ว' : res.error, res.ok ? 'success' : 'danger');
         renderApp();
       }
@@ -583,11 +592,17 @@ function bindEvents() {
 
   document.addEventListener('input', (e) => {
     if (e.target.id === 'regPassword') {
-      const check = validatePassword(e.target.value);
+      const check = validateUserPassword(e.target.value);
       Object.entries(check.rules).forEach(([key, ok]) => {
         const el = document.querySelector(`#pwdRuleChecklist [data-rule="${key}"]`);
         if (el) el.classList.toggle('is-ok', ok);
       });
+    }
+    if (e.target.id === 'pubFilterSearch') {
+      uiState.publicFilters.search = e.target.value;
+      renderApp();
+      const el = document.getElementById('pubFilterSearch');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     }
     if (e.target.id === 'filterSearch') {
       uiState.filters.search = e.target.value;
@@ -602,6 +617,9 @@ function bindEvents() {
   });
 
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'pubFilterSpecies') { uiState.publicFilters.speciesId = e.target.value; renderApp(); }
+    if (e.target.id === 'pubFilterProvince') { uiState.publicFilters.provinceId = e.target.value; renderApp(); }
+    if (e.target.id === 'pubFilterType') { uiState.publicFilters.listingType = e.target.value; renderApp(); }
     if (e.target.id === 'filterSpecies') { uiState.filters.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'filterProvince') { uiState.filters.provinceId = e.target.value; renderApp(); }
     if (e.target.closest('#landedCostForm')) {
@@ -628,13 +646,30 @@ function bindEvents() {
       } else {
         showAuthError(res.error, res.lockedUntil || null);
       }
+    } else if (form.id === 'adminLoginForm') {
+      e.preventDefault();
+      const email = document.getElementById('adminEmail').value;
+      const res = loginWithCredentials({
+        email,
+        password: document.getElementById('adminPassword').value,
+        adminOnly: true,
+      });
+      if (res.ok) {
+        logAdminEventToSupabase(res.user.id, 'ADMIN_LOGIN_SUCCESS', 'users', `Admin login: ${email}`);
+        closeModal();
+        uiState.activeTab = null;
+        showToast(`เข้าสู่ระบบ Admin Portal สำเร็จ: ${res.user.name}`, 'success');
+        renderApp();
+      } else {
+        logAdminEventToSupabase(null, res.code || 'ADMIN_LOGIN_FAILED', 'users', `${email}: ${res.error}`);
+        showAuthError(res.error, res.lockedUntil || null);
+      }
     } else if (form.id === 'registerForm') {
       e.preventDefault();
-      const res = registerAccount({
+      const res = registerUser({
         role: document.getElementById('regRole').value,
-        username: document.getElementById('regUsername').value,
+        contact: document.getElementById('regContact').value,
         name: document.getElementById('regName').value,
-        phone: document.getElementById('regPhone').value,
         provinceId: document.getElementById('regProvince').value,
         password: document.getElementById('regPassword').value,
       });
@@ -721,7 +756,7 @@ function bindEvents() {
       renderApp();
     } else if (form.id === 'dealReviewForm') {
       e.preventDefault();
-      const res = submitDealThreePartReview(user, form.dataset.dealId, {
+      const res = saveDealReview(user, form.dataset.dealId, {
         farmScore: document.getElementById('revFarmScore').value,
         crewScore: document.getElementById('revCrewScore').value,
         transportScore: document.getElementById('revTransportScore').value,
@@ -761,7 +796,7 @@ function bindEvents() {
       renderApp();
     } else if (form.id === 'superAdminSettingsForm') {
       e.preventDefault();
-      const res = updateSystemSettings(user, {
+      const res = saveSystemSettings(user, {
         proMonthlyPrice: document.getElementById('setProPrice').value,
         proFirstMonthPromoPrice: document.getElementById('setProPromo').value,
         partnerTransportFeePerDeal: document.getElementById('setTransportFee').value,
@@ -779,6 +814,18 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
     bindEvents();
     renderApp();
+    // รองรับการเปิดหน้า Admin Login โดยตรงผ่าน URL #/admin-login หรือ /admin-login
+    if (
+      !getCurrentSessionUser() &&
+      (window.location.hash === '#/admin-login' || window.location.pathname.endsWith('/admin-login'))
+    ) {
+      openAdminLoginModal();
+    }
+    window.addEventListener('hashchange', () => {
+      if (!getCurrentSessionUser() && window.location.hash === '#/admin-login') {
+        openAdminLoginModal();
+      }
+    });
     syncFromSupabase().then((res) => {
       if (res.ok && res.updated) renderApp();
     });
