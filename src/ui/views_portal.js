@@ -1,0 +1,825 @@
+/**
+ * ShrimpMarket — Strict Role-Based Portal Views (ZERO Emojis, Vector Icons ONLY)
+ * Each role sees ONLY its own assigned sidebar/bottom-nav items and tools.
+ */
+
+import { icon } from './icons.js';
+import { SHRIMP_SPECIES, DEAL_STATUS_LABELS } from '../data/seed.js';
+import {
+  getSpecies,
+  getProvinceName,
+  getReferencePriceForLot,
+  isLotVisibleToUser,
+  computeKpiDashboard,
+} from '../core/workflow.js';
+import { renderCalculatorView } from './views_calculator.js';
+
+export const ROLE_MENUS = {
+  farmer: [
+    { id: 'overview', label: 'ภาพรวมฟาร์ม', icon: 'layout' },
+    { id: 'pre_harvest', label: 'แผนรอบจับล่วงหน้า', icon: 'calendar' },
+    { id: 'ready_stock', label: 'ประกาศกุ้งพร้อมส่ง', icon: 'package' },
+    { id: 'rfq_allocation', label: 'คำขอ RFQ & จัดสรรล็อต', icon: 'file-text' },
+    { id: 'workforce', label: 'จองทีมคนงาน', icon: 'users' },
+    { id: 'logistics', label: 'เลือกขนส่ง', icon: 'truck' },
+    { id: 'apd_verify', label: 'ยืนยันตัวตน (APD)', icon: 'shield-check' },
+  ],
+  buyer: [
+    { id: 'marketplace', label: 'ตลาดล็อตกุ้ง', icon: 'layers' },
+    { id: 'calculator', label: 'คำนวณต้นทุนถึงมือ', icon: 'calculator' },
+    { id: 'demands', label: 'ประกาศความต้องการซื้อ', icon: 'clipboard-check' },
+    { id: 'deals', label: 'ใบเสนอราคา & ดีลของฉัน', icon: 'file-text' },
+    { id: 'receiving', label: 'ตรวจรับสินค้า & รีวิว', icon: 'check-circle' },
+    { id: 'pro_upgrade', label: 'อัปเกรดสมาชิก Pro', icon: 'award' },
+  ],
+  crew_leader: [
+    { id: 'job_requests', label: 'งานที่ถูกจองเข้ามา', icon: 'clipboard-check' },
+    { id: 'schedule', label: 'ปฏิทินและพื้นที่รับงาน', icon: 'calendar' },
+    { id: 'harvest_log', label: 'บันทึกผลชั่งหน้าบ่อ', icon: 'package' },
+    { id: 'crew_reviews', label: 'คะแนนรีวิวทีม', icon: 'star' },
+  ],
+  transport_provider: [
+    { id: 'quote_requests', label: 'งานขอราคาขนส่ง', icon: 'file-text' },
+    { id: 'active_deliveries', label: 'ตารางงานจัดส่งของฉัน', icon: 'truck' },
+    { id: 'transit_temp', label: 'สถานะ & อุณหภูมิห้องเย็น', icon: 'thermometer' },
+    { id: 'fleet_settings', label: 'ตั้งค่ารถและเรทราคา', icon: 'settings' },
+  ],
+  admin: [
+    { id: 'kpi_dashboard', label: 'แดชบอร์ด KPI & รายได้', icon: 'bar-chart' },
+    { id: 'verify_queue', label: 'อนุมัติป้าย Verified', icon: 'shield-check' },
+    { id: 'network_db', label: 'ฐานข้อมูลคนงาน & ขนส่ง', icon: 'users' },
+    { id: 'pro_manage', label: 'เปิดสิทธิ์ Buyer Pro', icon: 'award' },
+    { id: 'system_settings', label: 'ตั้งค่าราคา & ระบบ', icon: 'settings' },
+    { id: 'security_logs', label: 'บันทึกความปลอดภัย', icon: 'lock' },
+  ],
+  super_admin: [
+    { id: 'kpi_dashboard', label: 'แดชบอร์ด KPI & รายได้', icon: 'bar-chart' },
+    { id: 'verify_queue', label: 'อนุมัติป้าย Verified', icon: 'shield-check' },
+    { id: 'network_db', label: 'ฐานข้อมูลคนงาน & ขนส่ง', icon: 'users' },
+    { id: 'pro_manage', label: 'เปิดสิทธิ์ Buyer Pro', icon: 'award' },
+    { id: 'system_settings', label: 'ตั้งค่าราคา & ระบบ', icon: 'settings' },
+    { id: 'security_logs', label: 'บันทึกความปลอดภัย', icon: 'lock' },
+  ],
+};
+
+export function getMenusForUser(user) {
+  return ROLE_MENUS[user?.role] || [];
+}
+
+const STEP_FLOW = [
+  'RFQ_Sent',
+  'Quoted',
+  'Negotiating',
+  'Confirmed',
+  'Harvest_In_Progress',
+  'Packing_Ready',
+  'In_Transit',
+  'Delivered',
+  'Completed',
+];
+
+function renderDealCard(state, deal, user) {
+  const sp = getSpecies(deal.speciesId);
+  const currentIdx = STEP_FLOW.indexOf(deal.status);
+  const stepper = STEP_FLOW.map((st, idx) => {
+    const cls = deal.status === 'Cancelled' ? '' : idx < currentIdx ? 'is-done' : idx === currentIdx ? 'is-current' : '';
+    return `<span class="step-chip ${cls}">${DEAL_STATUS_LABELS[st]}</span>`;
+  }).join('');
+
+  const showPhones = ['Confirmed', 'Harvest_In_Progress', 'Packing_Ready', 'In_Transit', 'Delivered', 'Completed'].includes(deal.status);
+  const actions = [];
+
+  if (user.role === 'farmer') {
+    if (deal.status === 'RFQ_Sent') {
+      actions.push(`<button class="btn btn--primary btn--sm" data-action="deal-step" data-deal-id="${deal.id}" data-next="Quoted">เสนอราคาตอบกลับ</button>`);
+    }
+    if (deal.status === 'Quoted' || deal.status === 'Negotiating') {
+      actions.push(`<button class="btn btn--coral btn--sm" data-action="deal-step" data-deal-id="${deal.id}" data-next="Confirmed">ยืนยันดีล &amp; กันสต็อก</button>`);
+    }
+    if (['RFQ_Sent', 'Quoted', 'Negotiating', 'Confirmed'].includes(deal.status)) {
+      actions.push(`<button class="btn btn--danger btn--sm" data-action="deal-step" data-deal-id="${deal.id}" data-next="Cancelled">ยกเลิกดีล (คืนสต็อก)</button>`);
+    }
+  }
+
+  if (user.role === 'buyer' && (deal.status === 'Quoted' || deal.status === 'RFQ_Sent')) {
+    actions.push(`<button class="btn btn--line btn--sm" data-action="deal-contact-line" data-deal-id="${deal.id}">${icon('message-square', 15)} <span>ติดต่อ LINE / โทร</span></button>`);
+  }
+
+  if ((user.role === 'crew_leader' || user.role === 'farmer') && deal.status === 'Confirmed') {
+    actions.push(`<button class="btn btn--primary btn--sm" data-action="deal-step" data-deal-id="${deal.id}" data-next="Harvest_In_Progress">เริ่มจับ &amp; ชั่งจริง</button>`);
+  }
+  if ((user.role === 'crew_leader' || user.role === 'farmer') && deal.status === 'Harvest_In_Progress') {
+    actions.push(`<button class="btn btn--primary btn--sm" data-action="deal-step" data-deal-id="${deal.id}" data-next="Packing_Ready">แพ็กน้ำแข็งเสร็จ</button>`);
+  }
+  if (user.role === 'transport_provider' && deal.status === 'Packing_Ready') {
+    actions.push(`<button class="btn btn--primary btn--sm" data-action="deal-step" data-deal-id="${deal.id}" data-next="In_Transit">เริ่มขนส่งห้องเย็น</button>`);
+  }
+  if (user.role === 'transport_provider' && deal.status === 'In_Transit') {
+    actions.push(`<button class="btn btn--coral btn--sm" data-action="deal-step" data-deal-id="${deal.id}" data-next="Delivered">ถึงปลายทางแล้ว</button>`);
+  }
+  if (user.role === 'buyer' && deal.status === 'Delivered') {
+    actions.push(`<button class="btn btn--coral btn--sm" data-action="open-receive" data-deal-id="${deal.id}">ตรวจรับ &amp; บันทึก APD</button>`);
+  }
+  if (user.role === 'buyer' && deal.status === 'Completed' && !deal.reviewed) {
+    actions.push(`<button class="btn btn--primary btn--sm" data-action="open-review" data-deal-id="${deal.id}">${icon('star', 15)} <span>ให้คะแนนรีวิว 3 ฝ่าย</span></button>`);
+  }
+
+  actions.push(`<button class="btn btn--outline btn--sm" data-action="open-audit" data-deal-id="${deal.id}">Audit Trail (${deal.auditTrail.length})</button>`);
+
+  const tempAlert =
+    deal.recordedTempC !== null &&
+    (deal.recordedTempC < state.systemSettings.freshnessTempMinC || deal.recordedTempC > state.systemSettings.freshnessTempMaxC);
+
+  return `
+    <article class="surface-card deal-card">
+      <div class="deal-card__head">
+        <div>
+          <strong class="deal-card__title">${deal.id} — ${sp.nameTh} (${deal.sizeLabel})</strong>
+          <div class="text-muted text-sm">
+            ฟาร์ม: <strong>${deal.farmerName}</strong> ถึง ผู้ซื้อ: <strong>${deal.buyerName}</strong>
+            ${deal.buyerTier === 'pro' ? '<span class="badge badge--coral">ผู้ซื้อ Pro</span>' : ''}
+          </div>
+        </div>
+        <span class="badge ${deal.status === 'Completed' ? 'badge--green' : deal.status === 'Cancelled' ? 'badge--danger' : 'badge--ocean'}">
+          ${DEAL_STATUS_LABELS[deal.status] || deal.status}
+        </span>
+      </div>
+      <div class="deal-meta-row">
+        <span>ปริมาณ: <strong>${deal.volumeKg.toLocaleString()} กก.</strong></span>
+        <span>ราคาเสนอ: <strong>${deal.quotedPricePerKg} บ./กก.</strong></span>
+        <span>ต้นทุนถึงมือประมาณ: <strong>${deal.estimatedLandedLow}–${deal.estimatedLandedHigh} บ./กก.</strong></span>
+        <span>ขนส่ง: <strong>${deal.transporterName} (${deal.transportQuoteBaht.toLocaleString()} บ.)</strong></span>
+        ${deal.recordedTempC !== null ? `<span>อุณหภูมิ: <strong class="${tempAlert ? 'text-danger' : 'text-success'}">${deal.recordedTempC}°C</strong></span>` : ''}
+        ${deal.actualLossPct !== null ? `<span>สูญเสียจริง: <strong>${deal.actualLossPct}%</strong></span>` : ''}
+        ${deal.apdNumber ? `<span>เลข APD: <strong>${deal.apdNumber}</strong></span>` : ''}
+      </div>
+      ${
+        showPhones
+          ? `<div class="contact-reveal">${icon('phone', 15)} <span>เบอร์ติดต่อหลังยืนยันดีล (BR-15): ฟาร์ม ${deal.farmerPhone} (LINE: ${deal.farmerLine}) • ผู้ซื้อ ${deal.buyerPhone}</span></div>`
+          : ''
+      }
+      <div class="status-pills-row">${stepper}</div>
+      <div class="action-row">${actions.join('')}</div>
+    </article>
+  `;
+}
+
+export function renderPortalContent(state, user, activeTab, uiContext) {
+  const menus = getMenusForUser(user);
+  const validTab = menus.some((m) => m.id === activeTab) ? activeTab : menus[0]?.id;
+
+  if (user.role === 'farmer') return renderFarmerTab(state, user, validTab);
+  if (user.role === 'buyer') return renderBuyerTab(state, user, validTab, uiContext);
+  if (user.role === 'crew_leader') return renderCrewTab(state, user, validTab);
+  if (user.role === 'transport_provider') return renderTransportTab(state, user, validTab);
+  return renderAdminTab(state, user, validTab);
+}
+
+/* ========================= FARMER PORTAL ========================= */
+function renderFarmerTab(state, user, tab) {
+  const myLots = state.lots.filter((l) => l.farmerId === user.id);
+  const myDeals = state.deals.filter((d) => d.farmerId === user.id);
+  const speciesOpts = SHRIMP_SPECIES.map((s) => `<option value="${s.id}">${s.nameTh}</option>`).join('');
+  const provOpts = state.provinces.map((p) => `<option value="${p.id}" ${p.id === user.provinceId ? 'selected' : ''}>${p.nameTh}</option>`).join('');
+
+  if (tab === 'overview') {
+    const totalVol = myLots.reduce((s, l) => s + l.estimatedVolumeKg, 0);
+    const totalRes = myLots.reduce((s, l) => s + l.reservedKg, 0);
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">ภาพรวมฟาร์ม — ${user.name}</h1>
+          <p class="page-sub">จัดการแผนรอบจับล่วงหน้า สต็อกที่กันยอดจองแล้ว และดีลที่กำลังดำเนินการ</p>
+        </div>
+        <span class="badge ${user.verified ? 'badge--green' : 'badge--warning'}">
+          ${icon('shield-check', 14)} <span>${user.verified ? 'ฟาร์ม Verified (APD)' : 'รอตรวจ Verified'}</span>
+        </span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-card__label">ล็อตกุ้งที่เปิดขาย</div><div class="kpi-card__value">${myLots.length} ล็อต</div></div>
+        <div class="kpi-card"><div class="kpi-card__label">ปริมาณคาดการณ์รวม</div><div class="kpi-card__value">${totalVol.toLocaleString()} กก.</div></div>
+        <div class="kpi-card"><div class="kpi-card__label">ยอดจองแล้ว (Reserved)</div><div class="kpi-card__value">${totalRes.toLocaleString()} กก.</div></div>
+        <div class="kpi-card"><div class="kpi-card__label">คำขอ RFQ &amp; ดีลทั้งหมด</div><div class="kpi-card__value">${myDeals.length} ดีล</div></div>
+      </div>
+      <div class="surface-card">
+        <h2 class="card-title">ล็อตกุ้งของฟาร์ม</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>บ่อ / ประเภท</th><th>ชนิด / ไซซ์</th><th>ราคาหน้าฟาร์ม</th><th>คงเหลือ / ทั้งหมด</th><th>วันจับ</th></tr></thead>
+            <tbody>
+              ${myLots
+                .map(
+                  (l) => `
+                  <tr>
+                    <td><strong>${l.pondName}</strong><br/><span class="text-muted text-xs">${l.listingType === 'pre_harvest' ? 'แผนจับล่วงหน้า' : 'พร้อมส่ง'}</span></td>
+                    <td>${getSpecies(l.speciesId).nameTh} (${l.sizeLabel})</td>
+                    <td><strong>${l.farmPricePerKg} บ./กก.</strong></td>
+                    <td>${(l.estimatedVolumeKg - l.reservedKg).toLocaleString()} / ${l.estimatedVolumeKg.toLocaleString()} กก.</td>
+                    <td>${l.harvestDateStart}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  if (tab === 'pre_harvest' || tab === 'ready_stock') {
+    const isPre = tab === 'pre_harvest';
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">${isPre ? 'แผนรอบจับล่วงหน้า (Pre-harvest Listing)' : 'ประกาศกุ้งพร้อมส่ง (Ready Stock)'}</h1>
+          <p class="page-sub">${isPre ? 'ลงประกาศล่วงหน้าได้สูงสุด 30 วันก่อนวันจับ ระบบแสดงสถานะปริมาณประมาณการจนกว่าจะชั่งจริง (BR-01)' : 'สำหรับกุ้งที่จับขึ้นบ่อแล้ว พร้อมจัดสรรให้ผู้ซื้อทันที'}</p>
+        </div>
+      </div>
+      <form id="farmerCreateLotForm" class="surface-card" data-listing-type="${tab}">
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">ชนิดกุ้ง</label><select id="lotSpeciesId" class="form-control">${speciesOpts}</select></div>
+          <div class="form-group"><label class="form-label">ชื่อบ่อ / ล็อต</label><input id="lotPondName" class="form-control" value="${isPre ? 'บ่อ 6 (แผนจับรอบเช้า)' : 'ล็อตพร้อมส่ง เช้านี้'}" required /></div>
+          <div class="form-group"><label class="form-label">จังหวัดฟาร์ม</label><select id="lotProvinceId" class="form-control">${provOpts}</select></div>
+          <div class="form-group"><label class="form-label">ราคาหน้าฟาร์ม (บาท/กก.)</label><input id="lotPricePerKg" class="form-control" type="number" value="152" required /></div>
+          <div class="form-group"><label class="form-label">ไซซ์ต่ำสุด (ตัว/กก.)</label><input id="lotSizeMin" class="form-control" type="number" value="45" required /></div>
+          <div class="form-group"><label class="form-label">ไซซ์สูงสุด (ตัว/กก.)</label><input id="lotSizeMax" class="form-control" type="number" value="55" required /></div>
+          <div class="form-group"><label class="form-label">ปริมาณ (กก.)</label><input id="lotVolumeKg" class="form-control" type="number" value="2000" required /></div>
+          <div class="form-group"><label class="form-label">ขั้นต่ำ MOQ (กก.)</label><input id="lotMoqKg" class="form-control" type="number" value="200" required /></div>
+          ${isPre ? '<div class="form-group"><label class="form-label">ล่วงหน้ากี่วันก่อนจับ (1–30 วัน)</label><input id="lotDaysUntil" class="form-control" type="number" min="1" max="30" value="12" required /></div>' : '<input id="lotDaysUntil" type="hidden" value="0" />'}
+          <div class="form-group"><label class="form-label">วันที่จับ</label><input id="lotHarvestDate" class="form-control" type="date" value="2026-12-20" required /></div>
+        </div>
+        <button type="submit" class="btn btn--coral">${icon('plus', 16)} <span>เผยแพร่ประกาศ${isPre ? 'แผนจับล่วงหน้า' : 'กุ้งพร้อมส่ง'}</span></button>
+      </form>
+    `;
+  }
+
+  if (tab === 'rfq_allocation') {
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">คำขอใบเสนอราคา (RFQ) และการจัดสรรล็อต</h1>
+          <p class="page-sub">ฟาร์มเป็นผู้ตัดสินใจยืนยันการจัดสรร ระบบกันยอดจองเกินอัตโนมัติ (BR-03 / BR-06)</p>
+        </div>
+      </div>
+      ${myDeals.map((d) => renderDealCard(state, d, user)).join('') || '<div class="surface-card">ยังไม่มีคำขอใบเสนอราคาเข้ามา</div>'}
+    `;
+  }
+
+  if (tab === 'workforce') {
+    const crewOpts = state.crews.map((c) => `<option value="${c.id}">${c.teamName} — ${c.rateLabel}</option>`).join('');
+    const lotOpts = myLots.map((l) => `<option value="${l.id}">${l.pondName} (${getSpecies(l.speciesId).nameTh} • ${l.estimatedVolumeKg} กก.)</option>`).join('');
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">จองทีมคนงาน (จับ / คัดไซซ์ / แพ็ก)</h1>
+          <p class="page-sub">ระบบกันจองซ้อนวันอัตโนมัติ หัวหน้าทีมต้องตอบรับภายใน ${state.systemSettings.crewResponseTimeoutHours} ชม. (BR-09)</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <form id="farmerBookCrewForm" class="surface-card">
+          <h2 class="card-title">ส่งคำขอจองทีมคนงานเข้าแผนจับ</h2>
+          <div class="form-group"><label class="form-label">เลือกล็อตรอบจับ</label><select id="bookCrewLotId" class="form-control">${lotOpts}</select></div>
+          <div class="form-group"><label class="form-label">เลือกทีมคนงานในเครือข่าย</label><select id="bookCrewId" class="form-control">${crewOpts}</select></div>
+          <div class="form-group"><label class="form-label">วันที่ต้องการจับ</label><input id="bookCrewDate" class="form-control" type="date" value="2026-12-20" required /></div>
+          <button type="submit" class="btn btn--coral">ส่งคำขอจองทีมคนงาน</button>
+        </form>
+        <div class="surface-card">
+          <h2 class="card-title">รายการจองทีมของฟาร์ม</h2>
+          ${state.crewBookings
+            .map(
+              (b) => `
+              <div class="list-row">
+                <div><strong>${b.crewName}</strong><div class="text-muted text-xs">วันที่ ${b.harvestDate} • ล็อต ${b.lotId} • ${b.rateAmount.toLocaleString()} บ.</div></div>
+                <span class="badge ${b.status === 'Accepted' || b.status === 'Completed' ? 'badge--green' : 'badge--warning'}">${b.status}</span>
+              </div>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (tab === 'logistics') {
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">เลือกผู้ให้บริการขนส่งห้องเย็น (Logistics)</h1>
+          <p class="page-sub">เปรียบเทียบรถฟาร์มส่งเอง รถห้องเย็นพันธมิตร (1,875 บ./เที่ยว) และพัสดุแช่เย็น</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        ${state.transporters
+          .map(
+            (t) => `
+            <div class="surface-card">
+              <div class="deal-card__head">
+                <strong>${t.companyName}</strong>
+                <span class="badge badge--green">${icon('shield-check', 13)} Verified</span>
+              </div>
+              <p class="text-muted text-sm">${t.vehicleType}</p>
+              <div class="text-sm">เส้นทาง: ${t.routes.join(', ')} • อัตราอ้างอิง: <strong>${t.baseRatePerTrip.toLocaleString()} บาท/เที่ยว</strong></div>
+            </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  // apd_verify
+  return `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">ยืนยันตัวตนฟาร์มด้วยเลข จสค. 13 หลัก และ APD</h1>
+        <p class="page-sub">เอกสารเก็บเป็นความลับเพื่อตรวจสอบโดย Admin เท่านั้น ไม่เปิดเผยต่อสาธารณะ (BR-14)</p>
+      </div>
+    </div>
+    <form id="farmerApdForm" class="surface-card" style="max-width:640px;">
+      <div class="form-group"><label class="form-label">เลข จสค. 13 หลัก</label><input id="apdJorsorkor" class="form-control" maxlength="13" value="${user.apdSubmission?.jorsorkor13 || ''}" placeholder="1240500123456" required /></div>
+      <div class="form-group"><label class="form-label">เลขที่เอกสาร APD จากการขายครั้งก่อนอย่างน้อย 1 ฉบับ</label><input id="apdSampleNo" class="form-control" value="${user.apdSubmission?.sampleApdNo || ''}" placeholder="APD-69-004812" required /></div>
+      <button type="submit" class="btn btn--primary">${icon('shield-check', 16)} <span>ส่งเอกสารขอรับป้าย ฟาร์ม Verified</span></button>
+    </form>
+  `;
+}
+
+/* ========================= BUYER PORTAL ========================= */
+function renderBuyerTab(state, user, tab, uiContext) {
+  const isPro = user.tier === 'pro';
+  const myDeals = state.deals.filter((d) => d.buyerId === user.id);
+
+  if (tab === 'marketplace') {
+    const { speciesId = 'all', provinceId = 'all', search = '' } = uiContext.filters;
+    const lots = state.lots.filter((l) => {
+      if (speciesId !== 'all' && l.speciesId !== speciesId) return false;
+      if (provinceId !== 'all' && l.provinceId !== provinceId) return false;
+      if (search.trim() && !`${l.farmerName} ${l.sizeLabel}`.toLowerCase().includes(search.trim().toLowerCase())) return false;
+      return true;
+    });
+
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">ตลาดล็อตกุ้ง (Marketplace)</h1>
+          <p class="page-sub">ค้นหาล็อตล่วงหน้าและกุ้งพร้อมส่ง เทียบราคาอ้างอิงกระทรวงพาณิชย์ และคำนวณต้นทุนถึงมือก่อนขอ RFQ</p>
+        </div>
+        <span class="badge ${isPro ? 'badge--coral' : 'badge--gray'}">
+          ${isPro ? 'Buyer Pro (RFQ ไม่จำกัด • ล่วงหน้า 30 วัน)' : `Buyer Free (RFQ ${user.rfqUsedThisMonth}/${state.systemSettings.freeBuyerRfqQuotaPerMonth} • ล่วงหน้า 7 วัน)`}
+        </span>
+      </div>
+
+      <div class="surface-card" style="margin-bottom:18px;">
+        <div class="grid-3">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">ชนิดกุ้ง (4 ชนิดหลัก)</label>
+            <select id="filterSpecies" class="form-control">
+              <option value="all">ทุกชนิดกุ้ง</option>
+              ${SHRIMP_SPECIES.map((s) => `<option value="${s.id}" ${speciesId === s.id ? 'selected' : ''}>${s.nameTh}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">จังหวัดต้นทาง</label>
+            <select id="filterProvince" class="form-control">
+              <option value="all">ทุกจังหวัด</option>
+              ${state.provinces.map((p) => `<option value="${p.id}" ${provinceId === p.id ? 'selected' : ''}>${p.nameTh}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">ค้นหาชื่อฟาร์ม / ไซซ์</label>
+            <input id="filterSearch" class="form-control" value="${search}" placeholder="เช่น 45-55, บางปะกง" />
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        ${lots
+          .map((lot) => {
+            const sp = getSpecies(lot.speciesId);
+            const ref = getReferencePriceForLot(state, lot);
+            const vis = isLotVisibleToUser(state, lot, user);
+            const avail = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
+            return `
+              <article class="lot-card">
+                <div class="lot-card__img-wrap">
+                  <img src="${lot.shrimpImage || sp.image}" alt="${sp.nameTh}" class="lot-card__img" />
+                  <div class="lot-card__badges">
+                    <span class="badge ${lot.listingType === 'pre_harvest' ? 'badge--ocean' : 'badge--green'}">
+                      ${lot.listingType === 'pre_harvest' ? `ล่วงหน้า ${lot.daysUntilHarvest} วัน` : 'พร้อมส่ง'}
+                    </span>
+                    ${lot.farmerVerified ? `<span class="badge badge--green">${icon('shield-check', 12)} Verified</span>` : ''}
+                    ${lot.isPromo ? '<span class="badge badge--coral">ล็อตโปรโมชัน</span>' : ''}
+                  </div>
+                </div>
+                <div class="lot-card__body">
+                  <h3 class="lot-card__title">${sp.nameTh} • ${lot.sizeLabel}</h3>
+                  <div class="text-muted text-sm"><strong>${lot.farmerName}</strong> (${getProvinceName(state, lot.provinceId)})</div>
+                  <div class="lot-card__price-row">
+                    <div><div class="text-xs text-muted">ราคาหน้าฟาร์ม</div><div class="lot-card__price">${lot.farmPricePerKg} <span class="text-xs">บ./กก.</span></div></div>
+                    ${ref ? `<div style="text-align:right;"><div class="text-xs text-muted">ราคาอ้างอิง พณ.</div><strong class="text-sm text-ocean">${ref.refPricePerKg} บ./กก.</strong></div>` : ''}
+                  </div>
+                  <div class="text-xs text-muted">คงเหลือ ${avail.toLocaleString()} กก. • MOQ ${lot.moqKg} กก. • จับ ${lot.harvestDateStart}</div>
+                  ${
+                    !vis.visible
+                      ? `<div class="alert alert--warning" style="margin:6px 0 0; font-size:0.78rem;">${icon('lock', 14)} <span>${vis.lockedReason}</span></div>`
+                      : `<div class="lot-card__actions">
+                          <button class="btn btn--outline btn--sm" data-action="calc-lot" data-lot-id="${lot.id}">คำนวณต้นทุน</button>
+                          <button class="btn btn--coral btn--sm" data-action="open-rfq" data-lot-id="${lot.id}">ขอ RFQ</button>
+                          <button class="btn btn--line btn--sm" data-action="contact-line" data-lot-id="${lot.id}">${icon('phone', 14)} <span>LINE/โทร</span></button>
+                        </div>`
+                  }
+                </div>
+              </article>`;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (tab === 'calculator') return renderCalculatorView(state, user, uiContext.calc);
+
+  if (tab === 'demands') {
+    const speciesOpts = SHRIMP_SPECIES.map((s) => `<option value="${s.id}">${s.nameTh}</option>`).join('');
+    const provOpts = state.provinces.map((p) => `<option value="${p.id}" ${p.id === user.provinceId ? 'selected' : ''}>${p.nameTh}</option>`).join('');
+    const ownDemands = state.buyerDemands.filter((d) => d.buyerId === user.id);
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">ประกาศความต้องการซื้อ (Buyer Demand)</h1>
+          <p class="page-sub">${isPro ? 'สิทธิ์ Buyer Pro: ประกาศได้ไม่จำกัด และขึ้นอันดับต้นในหน้าจับคู่ของฟาร์ม' : 'สิทธิ์ Buyer Free: ประกาศได้สูงสุด 1 รายการ'}</p>
+        </div>
+      </div>
+      <form id="buyerDemandForm" class="surface-card" style="margin-bottom:18px;">
+        <div class="grid-4">
+          <div class="form-group" style="margin:0;"><label class="form-label">ชนิดกุ้ง</label><select id="demSpeciesId" class="form-control">${speciesOpts}</select></div>
+          <div class="form-group" style="margin:0;"><label class="form-label">ปริมาณ (กก.)</label><input id="demVolumeKg" class="form-control" type="number" value="500" required /></div>
+          <div class="form-group" style="margin:0;"><label class="form-label">จังหวัดปลายทาง</label><select id="demDestProv" class="form-control">${provOpts}</select></div>
+          <div class="form-group" style="margin:0;"><label class="form-label">งบต้นทุนถึงมือสูงสุด (บ./กก.)</label><input id="demMaxPrice" class="form-control" type="number" value="190" required /></div>
+        </div>
+        <button type="submit" class="btn btn--primary" style="margin-top:12px;">ลงประกาศความต้องการซื้อ</button>
+      </form>
+      <div class="surface-card">
+        <h2 class="card-title">ประกาศของฉัน (${ownDemands.length} รายการ)</h2>
+        ${ownDemands.map((d) => `<div class="list-row"><div><strong>${getSpecies(d.speciesId).nameTh}</strong> • ${d.volumeKg} กก. • งบ ≤ ${d.maxLandedPricePerKg} บ./กก.</div><span class="badge badge--ocean">${d.status}</span></div>`).join('') || '<p class="text-muted">ยังไม่มีประกาศ</p>'}
+      </div>
+    `;
+  }
+
+  if (tab === 'deals') {
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">ใบเสนอราคาและดีลของฉัน (My RFQs &amp; Deals)</h1>
+          <p class="page-sub">ติดตามสถานะครบ 10 ขั้นตอน — ไม่มีระบบชำระเงินออนไลน์ การชำระเงินเกิดนอกระบบ</p>
+        </div>
+        ${isPro ? `<button class="btn btn--outline btn--sm" data-action="export-buyer-csv">${icon('download', 15)} <span>Export Excel / CSV</span></button>` : ''}
+      </div>
+      ${myDeals.map((d) => renderDealCard(state, d, user)).join('') || '<div class="surface-card">ยังไม่มีรายการดีล</div>'}
+    `;
+  }
+
+  if (tab === 'receiving') {
+    const recDeals = myDeals.filter((d) => d.status === 'Delivered' || d.status === 'Completed');
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">ตรวจรับสินค้าปลายทางและรีวิว (Receiving &amp; QC)</h1>
+          <p class="page-sub">บันทึกน้ำหนักรับจริง อุณหภูมิ เลข APD (กุ้งทะเล) และให้คะแนนรีวิวแยก 3 ฝ่าย: ฟาร์ม / ทีมคนงาน / ผู้ขนส่ง</p>
+        </div>
+      </div>
+      ${recDeals.map((d) => renderDealCard(state, d, user)).join('') || '<div class="surface-card">ยังไม่มีรายการรอตรวจรับ</div>'}
+    `;
+  }
+
+  // pro_upgrade
+  return `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">อัปเกรดสมาชิก Buyer Pro</h1>
+        <p class="page-sub">ได้เห็นกุ้งก่อน ได้จองก่อน และเปรียบเทียบต้นทุนถึงมือได้สูงสุด 5 ฟาร์มพร้อมกัน</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="surface-card">
+        <span class="badge badge--gray">แผนปัจจุบัน: Free</span>
+        <h2 style="margin:10px 0 4px;">Buyer Free — 0 บาท/เดือน</h2>
+        <ul class="clean-list">
+          <li>ขอใบเสนอราคา (RFQ) ได้ ${state.systemSettings.freeBuyerRfqQuotaPerMonth} ครั้ง/เดือน</li>
+          <li>เห็นประกาศล่วงหน้า ${state.systemSettings.freeBuyerPreHarvestDays} วันก่อนจับ</li>
+          <li>เปรียบเทียบต้นทุนถึงมือได้ทีละ 1 ฟาร์ม</li>
+          <li>ประกาศความต้องการซื้อได้ 1 รายการ</li>
+        </ul>
+      </div>
+      <div class="surface-card surface-card--highlight">
+        <span class="badge badge--coral">แนะนำสำหรับผู้ซื้อมืออาชีพ</span>
+        <h2 style="margin:10px 0 4px;">Buyer Pro — ${state.systemSettings.proMonthlyPrice} บาท/เดือน</h2>
+        <p class="text-ocean" style="font-weight:700; margin:0 0 12px;">โปรโมชันเดือนแรกเพียง ${state.systemSettings.proFirstMonthPromoPrice} บาท (เฉพาะการสมัครครั้งแรก)</p>
+        <ul class="clean-list">
+          <li>ขอใบเสนอราคา (RFQ) ไม่จำกัด</li>
+          <li>เห็นประกาศล่วงหน้า ${state.systemSettings.proBuyerPreHarvestDays} วัน และเห็นล็อตโปรโมชันก่อน ${state.systemSettings.promoEarlyAccessHours} ชม.</li>
+          <li>เปรียบเทียบต้นทุนถึงมือพร้อมกันสูงสุด 5 ฟาร์ม</li>
+          <li>Export ประวัติดีลและใบเสนอราคาเป็น Excel / CSV</li>
+        </ul>
+        <div class="alert alert--info" style="margin-top:14px;">ไม่มีระบบตัดบัตรออนไลน์ กดแจ้งความประสงค์เพื่อให้ Admin ติดต่อเปิดสิทธิ์นอกระบบ</div>
+        ${
+          isPro
+            ? '<span class="badge badge--green">บัญชีนี้เป็น Buyer Pro อยู่แล้ว</span>'
+            : `<button class="btn btn--coral" data-action="request-pro" ${user.proRequestPending ? 'disabled' : ''}>
+                ${user.proRequestPending ? 'ส่งคำขอถึง Admin แล้ว (รอเปิดสิทธิ์)' : 'แจ้งความประสงค์อัปเกรด Buyer Pro'}
+              </button>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+/* ========================= CREW LEADER PORTAL ========================= */
+function renderCrewTab(state, user, tab) {
+  const crew = state.crews[0];
+  const bookings = state.crewBookings;
+
+  if (tab === 'job_requests') {
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">งานที่ถูกจองเข้ามา (Job Requests)</h1>
+          <p class="page-sub">กรุณาตอบรับหรือปฏิเสธภายใน ${state.systemSettings.crewResponseTimeoutHours} ชม. (ระบบกันจองซ้อนวัน BR-09)</p>
+        </div>
+      </div>
+      ${bookings
+        .map(
+          (b) => `
+          <div class="surface-card" style="margin-bottom:14px;">
+            <div class="deal-card__head">
+              <strong>${b.id} — ${b.farmerName} (ล็อต ${b.lotId})</strong>
+              <span class="badge ${b.status === 'Accepted' || b.status === 'Completed' ? 'badge--green' : 'badge--warning'}">${b.status}</span>
+            </div>
+            <p class="text-sm text-muted">วันจับ: ${b.harvestDate} • ปริมาณคาดการณ์: ${b.estimatedVolumeKg.toLocaleString()} กก. • ค่าจ้าง: ${b.rateAmount.toLocaleString()} บาท</p>
+            <div class="action-row">
+              ${
+                b.status === 'Pending'
+                  ? `<button class="btn btn--primary btn--sm" data-action="crew-respond" data-booking-id="${b.id}" data-decision="Accepted">รับงาน</button>
+                     <button class="btn btn--danger btn--sm" data-action="crew-respond" data-booking-id="${b.id}" data-decision="Rejected">ปฏิเสธงาน</button>`
+                  : ''
+              }
+            </div>
+          </div>`
+        )
+        .join('')}
+    `;
+  }
+
+  if (tab === 'schedule') {
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">ปฏิทินวันว่างและพื้นที่รับงาน (PDPA Team-Level)</h1>
+          <p class="page-sub">เก็บเฉพาะจำนวนคนและทักษะระดับทีม ไม่เก็บข้อมูลส่วนบุคคลรายคนตาม PDPA</p>
+        </div>
+      </div>
+      <div class="surface-card">
+        <h2 class="card-title">${crew.teamName}</h2>
+        <div class="grid-2 text-sm">
+          <div>หัวหน้าทีม: <strong>${crew.leaderName}</strong></div>
+          <div>จำนวนคนในทีม: <strong>${crew.headcount} คน</strong></div>
+          <div>ทักษะ: <strong>${crew.skills.join(', ')}</strong></div>
+          <div>อัตราค่าแรง: <strong>${crew.rateLabel}</strong></div>
+          <div>อำเภอที่รับงาน: <strong>${crew.districts.join(', ')}</strong></div>
+          <div>วันว่างที่เปิดรับงาน: <strong>${crew.availableDates.join(', ')}</strong></div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (tab === 'harvest_log') {
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">บันทึกผลชั่งจริงและคัดไซซ์หน้าบ่อ (Harvest &amp; QC Log)</h1>
+          <p class="page-sub">หากน้ำหนักชั่งจริงน้อยกว่ายอดจองรวม ระบบจะแจ้งเตือนดีลที่เกี่ยวข้องอัตโนมัติ (BR-07)</p>
+        </div>
+      </div>
+      ${bookings
+        .map(
+          (b) => `
+          <div class="surface-card" style="margin-bottom:14px;">
+            <div class="deal-card__head"><strong>${b.id} — ${b.farmerName} (${b.harvestDate})</strong><span class="badge badge--ocean">${b.status}</span></div>
+            ${
+              b.actualWeighing
+                ? `<div class="alert alert--success">บันทึกผลชั่งจริงแล้ว: ${b.actualWeighing.actualWeighedKg.toLocaleString()} กก. — ${b.actualWeighing.qualityNote}</div>`
+                : `<button class="btn btn--coral btn--sm" data-action="open-weighing" data-booking-id="${b.id}">บันทึกน้ำหนักชั่งจริงหน้าบ่อ</button>`
+            }
+          </div>`
+        )
+        .join('')}
+    `;
+  }
+
+  return `
+    <div class="page-head"><h1 class="page-title">คะแนนรีวิวทีมคนงาน</h1></div>
+    <div class="surface-card">
+      ${state.reviews.map((r) => `<div class="list-row"><div><strong>${r.buyerName}</strong><div class="text-sm text-muted">${r.comment || '-'}</div></div><span class="badge badge--green">คะแนนทีม ${r.crewScore}/5</span></div>`).join('')}
+    </div>
+  `;
+}
+
+/* ========================= TRANSPORT PROVIDER PORTAL ========================= */
+function renderTransportTab(state, user, tab) {
+  const deals = state.deals.filter((d) => d.transportMode !== 'farm_own');
+  const tr = state.transporters[0];
+
+  if (tab === 'fleet_settings') {
+    return `
+      <div class="page-head"><h1 class="page-title">ตั้งค่ารถและเรทราคาขนส่ง</h1></div>
+      <div class="surface-card">
+        <h2 class="card-title">${tr.companyName}</h2>
+        <p class="text-sm text-muted">${tr.vehicleType}</p>
+        <div class="text-sm">เส้นทางหลัก: <strong>${tr.routes.join(', ')}</strong> • ราคากลางอ้างอิง: <strong>${tr.baseRatePerTrip.toLocaleString()} บาท/เที่ยว</strong></div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">${tab === 'quote_requests' ? 'งานขอราคาขนส่ง (Quote Requests)' : tab === 'transit_temp' ? 'อัปเดตสถานะและอุณหภูมิห้องเย็น (2–8°C)' : 'ตารางงานจัดส่งของฉัน'}</h1>
+        <p class="page-sub">เสนอราคาค่าขนส่งจริงต่องาน และบันทึกอุณหภูมิตู้แช่ตลอดเส้นทาง</p>
+      </div>
+    </div>
+    ${deals
+      .map(
+        (d) => `
+        <div class="surface-card" style="margin-bottom:14px;">
+          <div class="deal-card__head">
+            <strong>${d.id} — ${getProvinceName(state, d.originProvinceId)} ถึง ${getProvinceName(state, d.destinationProvinceId)} (${d.volumeKg.toLocaleString()} กก.)</strong>
+            <span class="badge badge--ocean">${DEAL_STATUS_LABELS[d.status]}</span>
+          </div>
+          <form class="transport-quote-form" data-deal-id="${d.id}" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+            <div class="form-group" style="margin:0; flex:1; min-width:150px;"><label class="form-label">ราคาขนส่งจริง (บาท/เที่ยว)</label><input class="form-control tq-baht" type="number" value="${d.transportQuoteBaht}" required /></div>
+            <div class="form-group" style="margin:0; flex:1; min-width:140px;"><label class="form-label">อุณหภูมิห้องเย็น (°C)</label><input class="form-control tq-temp" type="number" step="0.1" value="${d.recordedTempC ?? 3.2}" /></div>
+            <button type="submit" class="btn btn--primary btn--sm">บันทึกใบเสนอราคา/อุณหภูมิ</button>
+            ${d.status === 'Packing_Ready' ? `<button type="button" class="btn btn--coral btn--sm" data-action="deal-step" data-deal-id="${d.id}" data-next="In_Transit">เริ่มขนส่ง</button>` : ''}
+            ${d.status === 'In_Transit' ? `<button type="button" class="btn btn--coral btn--sm" data-action="deal-step" data-deal-id="${d.id}" data-next="Delivered">ถึงปลายทางแล้ว</button>` : ''}
+          </form>
+        </div>`
+      )
+      .join('')}
+  `;
+}
+
+/* ========================= ADMIN & SUPER ADMIN PORTAL ========================= */
+function renderAdminTab(state, user, tab) {
+  const kpi = computeKpiDashboard(state);
+
+  if (tab === 'kpi_dashboard') {
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">แดชบอร์ด KPI และรายได้แพลตฟอร์ม</h1>
+          <p class="page-sub">แสดงรายได้จริงจาก 2 ทางเท่านั้น (Buyer Pro 490/290 บ. และค่าประสานงานขนส่งพันธมิตร 150 บ./ดีล) แยกจากข้อมูลตัวอย่าง is_sample เสมอ (BR-11 / BR-18)</p>
+        </div>
+        <button class="btn btn--outline btn--sm" data-action="export-admin-csv">${icon('download', 15)} <span>Export CSV</span></button>
+      </div>
+      <div class="alert alert--info">
+        <strong>ผลจริง (Real Data — ไม่รวม is_sample):</strong>
+        GMV <strong>${kpi.real.gmv.toLocaleString()} บ.</strong> • ดีลสำเร็จ <strong>${kpi.real.completedDeals}</strong> • รายได้ Buyer Pro <strong>${kpi.real.proRevenue.toLocaleString()} บ.</strong> • รายได้ขนส่งพันธมิตร (${state.systemSettings.partnerTransportFeePerDeal} บ./ดีล ไม่นับรถฟาร์มเอง) <strong>${kpi.real.transportRevenue.toLocaleString()} บ.</strong>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-card__label">GMV (ตัวอย่าง is_sample)</div><div class="kpi-card__value">${kpi.sample.gmv.toLocaleString()} บ.</div></div>
+        <div class="kpi-card"><div class="kpi-card__label">รายได้สมาชิก Pro (ตัวอย่าง)</div><div class="kpi-card__value">${kpi.sample.proRevenue.toLocaleString()} บ./ด.</div></div>
+        <div class="kpi-card"><div class="kpi-card__label">ค่าประสานงานขนส่งพันธมิตร</div><div class="kpi-card__value">${kpi.sample.transportRevenue.toLocaleString()} บ.</div></div>
+        <div class="kpi-card"><div class="kpi-card__label">เป้าหมายปีแรก (BRD)</div><div class="kpi-card__value">${kpi.targets.year1DealsPerMonth} ดีล/ด.</div></div>
+      </div>
+    `;
+  }
+
+  if (tab === 'verify_queue') {
+    const farmers = state.users.filter((u) => u.role === 'farmer');
+    return `
+      <div class="page-head"><h1 class="page-title">อนุมัติป้าย Verified (ตรวจเอกสาร จสค. 13 หลัก &amp; APD)</h1></div>
+      <div class="surface-card">
+        ${farmers
+          .map(
+            (f) => `
+            <div class="list-row">
+              <div><strong>${f.name}</strong><div class="text-xs text-muted">จสค.: ${f.apdSubmission?.jorsorkor13 || '-'} • APD: ${f.apdSubmission?.sampleApdNo || '-'}</div></div>
+              ${f.verified ? `<span class="badge badge--green">${icon('shield-check', 13)} Verified</span>` : `<button class="btn btn--primary btn--sm" data-action="admin-verify-farm" data-user-id="${f.id}">อนุมัติ Verified</button>`}
+            </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (tab === 'network_db') {
+    return `
+      <div class="page-head"><h1 class="page-title">ฐานข้อมูลทีมคนงานและผู้ขนส่งในเครือข่าย</h1></div>
+      <div class="grid-2">
+        <div class="surface-card">
+          <h2 class="card-title">ทีมคนงาน (${state.crews.length} ทีม)</h2>
+          ${state.crews.map((c) => `<div class="list-row"><div><strong>${c.teamName}</strong><div class="text-xs text-muted">${c.headcount} คน • ${c.rateLabel}</div></div><span class="badge badge--green">Verified</span></div>`).join('')}
+        </div>
+        <div class="surface-card">
+          <h2 class="card-title">ผู้ขนส่งห้องเย็น (${state.transporters.length} ราย)</h2>
+          ${state.transporters.map((t) => `<div class="list-row"><div><strong>${t.companyName}</strong><div class="text-xs text-muted">${t.vehicleType}</div></div><span class="badge badge--green">Verified</span></div>`).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (tab === 'pro_manage') {
+    const buyers = state.users.filter((u) => u.role === 'buyer');
+    return `
+      <div class="page-head"><h1 class="page-title">เปิดสิทธิ์ Buyer Pro (490 บ. / โปรเดือนแรก 290 บ.)</h1></div>
+      <div class="surface-card">
+        ${buyers
+          .map(
+            (b) => `
+            <div class="list-row">
+              <div><strong>${b.name}</strong> ${b.proRequestPending ? '<span class="badge badge--coral">แจ้งขออัปเกรด</span>' : ''}<div class="text-xs text-muted">สิทธิ์ปัจจุบัน: ${b.tier.toUpperCase()} • ใช้โปร 290 แล้ว: ${b.hasUsedProPromo ? 'ใช่' : 'ยัง'}</div></div>
+              ${b.tier === 'pro' ? `<button class="btn btn--outline btn--sm" data-action="admin-set-tier" data-user-id="${b.id}" data-tier="free">ปรับเป็น Free</button>` : `<button class="btn btn--coral btn--sm" data-action="admin-set-tier" data-user-id="${b.id}" data-tier="pro">เปิดสิทธิ์ Buyer Pro</button>`}
+            </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (tab === 'system_settings') {
+    const s = state.systemSettings;
+    return `
+      <div class="page-head"><h1 class="page-title">ตั้งค่าตารางราคาตลาดและพารามิเตอร์ระบบ (System Settings)</h1></div>
+      <form id="superAdminSettingsForm" class="surface-card" style="margin-bottom:18px;">
+        <h2 class="card-title">พารามิเตอร์ระบบหลัก (บันทึกทุกการแก้ไขลง Admin Logs)</h2>
+        <div class="grid-3">
+          <div class="form-group"><label class="form-label">ราคา Buyer Pro (บ./เดือน)</label><input id="setProPrice" class="form-control" type="number" value="${s.proMonthlyPrice}" /></div>
+          <div class="form-group"><label class="form-label">โปรเดือนแรก Pro (บ./เดือน)</label><input id="setProPromo" class="form-control" type="number" value="${s.proFirstMonthPromoPrice}" /></div>
+          <div class="form-group"><label class="form-label">ค่าประสานงานขนส่งพันธมิตร (บ./ดีล)</label><input id="setTransportFee" class="form-control" type="number" value="${s.partnerTransportFeePerDeal}" /></div>
+          <div class="form-group"><label class="form-label">โควตา RFQ ผู้ซื้อ Free (ครั้ง/เดือน)</label><input id="setFreeRfq" class="form-control" type="number" value="${s.freeBuyerRfqQuotaPerMonth}" /></div>
+          <div class="form-group"><label class="form-label">ทีมคนงานต้องตอบรับภายใน (ชม.)</label><input id="setCrewHours" class="form-control" type="number" value="${s.crewResponseTimeoutHours}" /></div>
+          <div class="form-group"><label class="form-label">เกณฑ์เตือนความสด (ชม.)</label><input id="setMaxHours" class="form-control" type="number" value="${s.freshnessMaxTransitHours}" /></div>
+        </div>
+        <button type="submit" class="btn btn--coral">บันทึกการตั้งค่าระบบ</button>
+      </form>
+
+      <div class="grid-2">
+        <div class="surface-card">
+          <h2 class="card-title">ตารางราคาอ้างอิงกระทรวงพาณิชย์</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>ชนิด / ไซซ์</th><th>ราคา (บ./กก.)</th><th>บันทึก</th></tr></thead>
+              <tbody>
+                ${state.referencePrices
+                  .map(
+                    (r) => `
+                    <tr>
+                      <td>${getSpecies(r.speciesId).nameTh} (${r.sizeLabel})</td>
+                      <td><input class="form-control ref-price-input" data-ref-id="${r.id}" type="number" value="${r.refPricePerKg}" style="min-width:85px;" /></td>
+                      <td><button class="btn btn--primary btn--sm" data-action="admin-save-ref" data-ref-id="${r.id}">บันทึก</button></td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <form id="adminAddProvinceForm" class="surface-card">
+          <h2 class="card-title">เพิ่มจังหวัดเข้าระบบ (FR-26)</h2>
+          <div class="form-group"><label class="form-label">ชื่อจังหวัด</label><input id="newProvName" class="form-control" placeholder="เช่น จันทบุรี, สุราษฎร์ธานี" required /></div>
+          <div class="form-group"><label class="form-label">ภูมิภาค</label><select id="newProvRegion" class="form-control"><option value="ตะวันออก">ตะวันออก</option><option value="กลาง">กลาง</option><option value="ใต้">ใต้</option><option value="เหนือ">เหนือ</option><option value="อีสาน">อีสาน</option></select></div>
+          <button type="submit" class="btn btn--primary btn--sm">เพิ่มจังหวัด</button>
+        </form>
+      </div>
+    `;
+  }
+
+  // security_logs
+  return `
+    <div class="page-head"><h1 class="page-title">บันทึกความปลอดภัยและ Admin Logs</h1></div>
+    <div class="grid-2">
+      <div class="surface-card">
+        <h2 class="card-title">Security Logs (การเข้าสู่ระบบ &amp; ล็อกบัญชี)</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>เวลา</th><th>เหตุการณ์</th><th>บัญชี</th><th>รายละเอียด</th></tr></thead>
+            <tbody>
+              ${(state.securityLogs || [])
+                .map(
+                  (l) => `<tr><td class="text-xs">${l.at.slice(0, 16).replace('T', ' ')}</td><td><span class="badge ${l.event.includes('LOCKED') || l.event.includes('FAILED') ? 'badge--danger' : 'badge--ocean'}">${l.event}</span></td><td>${l.actor}</td><td class="text-xs">${l.detail}</td></tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="surface-card">
+        <h2 class="card-title">Admin Audit Logs</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>เวลา</th><th>การกระทำ</th><th>รายละเอียด</th></tr></thead>
+            <tbody>
+              ${state.adminLogs.map((l) => `<tr><td class="text-xs">${l.at.slice(0, 16).replace('T', ' ')}</td><td><span class="badge badge--ocean">${l.action}</span></td><td class="text-xs">${l.detail}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}

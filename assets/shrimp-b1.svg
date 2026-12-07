@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" width="360" height="240" role="img" aria-label="กุ้งขาวแวนนาไม ไซส์ B1 มาตรฐาน">
+  <defs>
+    <linearGradient id="bg-b1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8F9FA"/>
+      <stop offset="100%" stop-color="#EBF0F5"/>
+    </linearGradient>
+    <linearGradient id="body-b1" x1="0" y1="0" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#F7F4F1"/>
+      <stop offset="52%" stop-color="#E8E0DA"/>
+      <stop offset="100%" stop-color="#DF8C72"/>
+    </linearGradient>
+    <filter id="shadow-b1" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#1E293B" flood-opacity="0.11"/>
+    </filter>
+  </defs>
+  <rect width="360" height="240" rx="20" fill="url(#bg-b1)"/>
+  <g fill="#FFFFFF" fill-opacity="0.72" stroke="#CBD5E1" stroke-width="0.7">
+    <polygon points="48,176 74,166 86,184 60,192"/>
+    <polygon points="158,186 188,176 202,192 172,200"/>
+    <polygon points="258,174 288,164 300,180 272,188"/>
+  </g>
+  <g filter="url(#shadow-b1)">
+    <g transform="translate(20, 26) scale(0.58)">
+      <path d="M78,140 C58,142 44,154 40,167 C56,165 72,158 84,148 Z" fill="#D97458"/>
+      <path d="M244,74 C218,52 162,48 122,74 C86,98 74,126 84,150 C96,154 114,148 124,132 C134,116 156,104 186,108 C210,111 228,118 242,108 C252,100 254,84 244,74 Z" fill="url(#body-b1)" stroke="#B5836E" stroke-width="1.5"/>
+      <circle cx="236" cy="82" r="4" fill="#111827"/>
+    </g>
+    <g transform="translate(118, 22) scale(0.58)">
+      <path d="M78,140 C58,142 44,154 40,167 C56,165 72,158 84,148 Z" fill="#D97458"/>
+      <path d="M244,74 C218,52 162,48 122,74 C86,98 74,126 84,150 C96,154 114,148 124,132 C134,116 156,104 186,108 C210,111 228,118 242,108 C252,100 254,84 244,74 Z" fill="url(#body-b1)" stroke="#B5836E" stroke-width="1.5"/>
+      <circle cx="236" cy="82" r="4" fill="#111827"/>
+    </g>
+    <g transform="translate(46, 94) scale(0.58)">
+      <path d="M78,140 C58,142 44,154 40,167 C56,165 72,158 84,148 Z" fill="#D97458"/>
+      <path d="M244,74 C218,52 162,48 122,74 C86,98 74,126 84,150 C96,154 114,148 124,132 C134,116 156,104 186,108 C210,111 228,118 242,108 C252,100 254,84 244,74 Z" fill="url(#body-b1)" stroke="#B5836E" stroke-width="1.5"/>
+      <circle cx="236" cy="82" r="4" fill="#111827"/>
+    </g>
+    <g transform="translate(148, 88) scale(0.58)">
+      <path d="M78,140 C58,142 44,154 40,167 C56,165 72,158 84,148 Z" fill="#D97458"/>
+      <path d="M244,74 C218,52 162,48 122,74 C86,98 74,126 84,150 C96,154 114,148 124,132 C134,116 156,104 186,108 C210,111 228,118 242,108 C252,100 254,84 244,74 Z" fill="url(#body-b1)" stroke="#B5836E" stroke-width="1.5"/>
+      <circle cx="236" cy="82" r="4" fill="#111827"/>
+    </g>
+  </g>
+  <rect x="18" y="18" width="114" height="28" rx="14" fill="#475569"/>
+  <text x="75" y="36" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#FFFFFF">SIZE B1 • STANDARD</text>
+  <rect x="250" y="198" width="92" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.9"/>
+  <text x="296" y="214" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#475569">75–90 ตัว/กก.</text>
+</svg>

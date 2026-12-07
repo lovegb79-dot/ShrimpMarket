@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" width="360" height="240" role="img" aria-label="กุ้งขาวแวนนาไม ไซส์ A1 กลางบน">
+  <defs>
+    <linearGradient id="bg-a1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E7F2F8"/>
+    </linearGradient>
+    <linearGradient id="body-a1" x1="0" y1="0" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#F7F4F1"/>
+      <stop offset="45%" stop-color="#E7DFD9"/>
+      <stop offset="80%" stop-color="#EFC3B0"/>
+      <stop offset="100%" stop-color="#D87D62"/>
+    </linearGradient>
+    <filter id="shadow-a1" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#1E293B" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <rect width="360" height="240" rx="20" fill="url(#bg-a1)"/>
+  <g fill="#FFFFFF" fill-opacity="0.72" stroke="#CBD5E1" stroke-width="0.7">
+    <polygon points="56,176 80,164 94,182 68,192"/>
+    <polygon points="168,186 196,174 210,192 180,200"/>
+    <polygon points="256,170 286,158 300,176 270,186"/>
+  </g>
+  <!-- Trio of A1 Whiteleg Shrimp -->
+  <g filter="url(#shadow-a1)">
+    <g transform="translate(26, 22) scale(0.74)">
+      <path d="M242,76 C276,60 302,58 318,64" fill="none" stroke="#B68B78" stroke-width="1.5"/>
+      <path d="M78,140 C58,142 44,154 40,167 C56,165 72,158 84,148 Z" fill="#D97458"/>
+      <path d="M244,74 C218,52 162,48 122,74 C86,98 74,126 84,150 C96,154 114,148 124,132 C134,116 156,104 186,108 C210,111 228,118 242,108 C252,100 254,84 244,74 Z" fill="url(#body-a1)" stroke="#B5836E" stroke-width="1.4"/>
+      <path d="M192,60 C186,82 188,98 194,110 M162,58 C154,80 156,96 162,108 M132,68 C124,90 128,108 136,120" fill="none" stroke="#A87A68" stroke-width="1.4" stroke-opacity="0.6"/>
+      <circle cx="236" cy="82" r="4" fill="#111827"/>
+    </g>
+    <g transform="translate(96, 50) scale(0.74)">
+      <path d="M242,76 C276,60 302,58 318,64" fill="none" stroke="#B68B78" stroke-width="1.5"/>
+      <path d="M78,140 C58,142 44,154 40,167 C56,165 72,158 84,148 Z" fill="#D97458"/>
+      <path d="M244,74 C218,52 162,48 122,74 C86,98 74,126 84,150 C96,154 114,148 124,132 C134,116 156,104 186,108 C210,111 228,118 242,108 C252,100 254,84 244,74 Z" fill="url(#body-a1)" stroke="#B5836E" stroke-width="1.4"/>
+      <path d="M192,60 C186,82 188,98 194,110 M162,58 C154,80 156,96 162,108 M132,68 C124,90 128,108 136,120" fill="none" stroke="#A87A68" stroke-width="1.4" stroke-opacity="0.6"/>
+      <circle cx="236" cy="82" r="4" fill="#111827"/>
+    </g>
+  </g>
+  <rect x="18" y="18" width="104" height="28" rx="14" fill="#0071E3"/>
+  <text x="70" y="36" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#FFFFFF">SIZE A1 • GRADE A+</text>
+  <rect x="250" y="198" width="92" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.9"/>
+  <text x="296" y="214" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#0071E3">50–55 ตัว/กก.</text>
+</svg>

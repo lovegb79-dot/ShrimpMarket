@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShrimpMarket — แพลตฟอร์มตลาดกลางวางแผนซื้อขายกุ้งล่วงหน้า</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="stylesheet" href="styles/app.css" />
+</head>
+<body>
+  <div id="appRoot"></div>
+
+  <!-- Shared Modal Dialog (Authentication, RFQ, LINE/Phone, Receiving, Review, Audit Trail) -->
+  <div id="appModal" class="modal-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="appModalTitle" style="margin:0; font-size:1.08rem; font-weight:800; color:var(--ink-primary);"></h3>
+        <button type="button" class="btn btn--outline btn--sm" data-action="close-modal" aria-label="ปิดหน้าต่าง">ปิด</button>
+      </div>
+      <div id="appModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Supabase JS v2 Client (Real-time Database Sync) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
