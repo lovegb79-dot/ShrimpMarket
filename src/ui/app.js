@@ -18,6 +18,7 @@ import {
   createBuyerDemand,
   requestBuyerProUpgrade,
   buildLineContactMessage,
+  markNotificationsRead,
   addProvince,
   getSpecies,
 } from '../core/workflow.js';
@@ -40,12 +41,23 @@ import {
   subscribeToRealtimeChanges,
 } from '../services/db.js';
 import { icon } from './icons.js';
-import { renderLandingPage } from './views_landing.js';
+import { HERO_MOTION_SLIDES, renderLandingPage } from './views_landing.js';
 import { getMenusForUser, renderPortalContent } from './views_portal.js';
+import { buildAssistantReply, renderChatbotWidget } from './chatbot.js';
 
 const uiState = {
-  publicTab: 'public_market',
+  heroSlideIdx: 0,
   publicFilters: { speciesId: 'all', provinceId: 'all', listingType: 'all', search: '' },
+  priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' },
+  chat: {
+    open: false,
+    messages: [
+      {
+        sender: 'bot',
+        text: 'สวัสดีครับ ผู้ช่วย ShrimpMarket ยินดีให้บริการ สอบถามเรื่องไซซ์กุ้ง ราคากลางกระทรวงพาณิชย์ หรือวิธีคำนวณต้นทุนถึงมือได้เลยครับ',
+      },
+    ],
+  },
   activeTab: null,
   filters: { speciesId: 'all', provinceId: 'all', search: '' },
   calc: {
@@ -124,16 +136,24 @@ export function renderApp() {
   const state = getState();
   const user = getCurrentSessionUser();
 
-  // หน้าสาธารณะ (Public Marketplace First): เปิดมาเป็นตลาดกลางซื้อขายกุ้ง 5 แท็บทันที
+  // หน้าสาธารณะก่อนเข้าสู่ระบบ (3 จังหวัดนำร่อง + กราฟราคาย้อนหลัง + ผู้ช่วยแชตบอทขนาดย่อ)
   if (!user) {
-    root.innerHTML = renderLandingPage(state, uiState.publicTab, uiState.publicFilters, uiState.calc);
+    root.innerHTML = renderLandingPage(state, uiState) + renderChatbotWidget(uiState.chat);
+    startHeroMotionTimer();
     return;
   }
+
+  stopHeroMotionTimer();
 
   const menus = getMenusForUser(user);
   if (!uiState.activeTab || !menus.some((m) => m.id === uiState.activeTab)) {
     uiState.activeTab = menus[0]?.id || null;
   }
+
+  const unreadFarmerNotis =
+    user.role === 'farmer'
+      ? (state.notifications || []).filter((n) => (n.targetUserId === user.id || n.role === 'farmer') && !n.read).length
+      : 0;
 
   const roleLabel = user.role === 'buyer' ? `ผู้ซื้อ (${user.tier === 'pro' ? 'Pro' : 'Free'})` : ROLE_DISPLAY[user.role] || user.role;
 
@@ -142,6 +162,7 @@ export function renderApp() {
       (m) => `
       <button type="button" class="sidebar-item ${m.id === uiState.activeTab ? 'is-active' : ''}" data-portal-tab="${m.id}">
         ${icon(m.icon, 18)} <span>${m.label}</span>
+        ${m.id === 'order_alerts' && unreadFarmerNotis > 0 ? `<span class="noti-pill">${unreadFarmerNotis}</span>` : ''}
       </button>`
     )
     .join('');
@@ -194,7 +215,32 @@ export function renderApp() {
 
       <nav class="portal-bottom-nav" aria-label="เมนูมือถือเฉพาะบทบาท">${bottomNavItems}</nav>
     </div>
+    ${renderChatbotWidget(uiState.chat)}
   `;
+}
+
+function startHeroMotionTimer() {
+  if (uiState.sliderTimerId) return;
+  uiState.sliderTimerId = setInterval(() => {
+    if (getCurrentSessionUser()) {
+      stopHeroMotionTimer();
+      return;
+    }
+    uiState.heroSlideIdx = (uiState.heroSlideIdx + 1) % HERO_MOTION_SLIDES.length;
+    document.querySelectorAll('.hero-motion-slide').forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === uiState.heroSlideIdx);
+    });
+    document.querySelectorAll('.slider-dot').forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === uiState.heroSlideIdx);
+    });
+  }, 6000);
+}
+
+function stopHeroMotionTimer() {
+  if (uiState.sliderTimerId) {
+    clearInterval(uiState.sliderTimerId);
+    uiState.sliderTimerId = null;
+  }
 }
 
 /**
@@ -493,19 +539,25 @@ function bindEvents() {
     } else if (action === 'hero-next') {
       uiState.heroSlideIdx = (uiState.heroSlideIdx + 1) % HERO_SLIDES.length;
       updateHeroSlideClasses();
-    } else if (action === 'public-tab') {
-      e.preventDefault();
-      uiState.publicTab = actionEl.dataset.tab || 'public_market';
+    } else if (action === 'hero-slide-to') {
+      uiState.heroSlideIdx = Number(actionEl.dataset.slide || 0);
       renderApp();
-    } else if (action === 'public-calc-lot') {
-      const lot = state.lots.find((l) => l.id === actionEl.dataset.lotId);
-      if (lot) {
-        uiState.calc.weightKg = Math.min(1000, Math.max(lot.moqKg || 100, lot.estimatedVolumeKg - lot.reservedKg || 500));
-        uiState.calc.farmPricePerKg = lot.farmPricePerKg;
-        uiState.calc.originProvinceId = lot.provinceId;
-        uiState.publicTab = 'public_calculator';
+    } else if (action === 'toggle-chat') {
+      uiState.chat.open = !uiState.chat.open;
+      renderApp();
+    } else if (action === 'chat-quick') {
+      const prompt = actionEl.dataset.prompt || '';
+      if (prompt) {
+        uiState.chat.messages.push({ sender: 'user', text: prompt });
+        uiState.chat.messages.push({ sender: 'bot', text: buildAssistantReply(prompt) });
         renderApp();
+        const box = document.getElementById('chatbotMessages');
+        if (box) box.scrollTop = box.scrollHeight;
       }
+    } else if (action === 'mark-notis-read') {
+      markNotificationsRead(user);
+      showToast('ทำเครื่องหมายว่าอ่านการแจ้งเตือนทั้งหมดแล้ว', 'success');
+      renderApp();
     } else if (action === 'open-admin-login') {
       e.preventDefault();
       openAdminLoginModal();
@@ -620,6 +672,10 @@ function bindEvents() {
     if (e.target.id === 'pubFilterSpecies') { uiState.publicFilters.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterProvince') { uiState.publicFilters.provinceId = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterType') { uiState.publicFilters.listingType = e.target.value; renderApp(); }
+    if (e.target.id === 'priceSpeciesSelect') { uiState.priceFilter.speciesId = e.target.value; renderApp(); }
+    if (e.target.id === 'pricePeriodSelect') { uiState.priceFilter.period = e.target.value; renderApp(); }
+    if (e.target.id === 'priceYearSelect') { uiState.priceFilter.year = e.target.value; renderApp(); }
+    if (e.target.id === 'priceModeSelect') { uiState.priceFilter.mode = e.target.value; renderApp(); }
     if (e.target.id === 'filterSpecies') { uiState.filters.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'filterProvince') { uiState.filters.provinceId = e.target.value; renderApp(); }
     if (e.target.closest('#landedCostForm')) {
@@ -632,7 +688,19 @@ function bindEvents() {
     const form = e.target;
     const user = getCurrentSessionUser();
 
-    if (form.id === 'loginForm') {
+    if (form.id === 'chatbotForm') {
+      e.preventDefault();
+      const inp = document.getElementById('chatbotInput');
+      const txt = inp ? inp.value.trim() : '';
+      if (!txt) return;
+      uiState.chat.messages.push({ sender: 'user', text: txt });
+      uiState.chat.messages.push({ sender: 'bot', text: buildAssistantReply(txt) });
+      renderApp();
+      const box = document.getElementById('chatbotMessages');
+      if (box) box.scrollTop = box.scrollHeight;
+      const nextInp = document.getElementById('chatbotInput');
+      if (nextInp) nextInp.focus();
+    } else if (form.id === 'loginForm') {
       e.preventDefault();
       const res = loginWithCredentials({
         username: document.getElementById('loginUsername').value,

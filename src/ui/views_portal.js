@@ -16,20 +16,21 @@ import { renderCalculatorView } from './views_calculator.js';
 
 export const ROLE_MENUS = {
   farmer: [
+    { id: 'order_alerts', label: 'แจ้งเตือนคำสั่งซื้อใหม่', icon: 'bell' },
     { id: 'overview', label: 'ภาพรวมฟาร์ม', icon: 'layout' },
-    { id: 'pre_harvest', label: 'แผนรอบจับล่วงหน้า', icon: 'calendar' },
+    { id: 'pre_harvest', label: 'จัดการบ่อ & รอบจับล่วงหน้า', icon: 'calendar' },
     { id: 'ready_stock', label: 'ประกาศกุ้งพร้อมส่ง', icon: 'package' },
-    { id: 'rfq_allocation', label: 'คำขอ RFQ & จัดสรรล็อต', icon: 'file-text' },
-    { id: 'workforce', label: 'จองทีมคนงาน', icon: 'users' },
-    { id: 'logistics', label: 'เลือกขนส่ง', icon: 'truck' },
-    { id: 'apd_verify', label: 'ยืนยันตัวตน (APD)', icon: 'shield-check' },
+    { id: 'rfq_allocation', label: 'จัดสรรออเดอร์ & ตอบรับคำสั่งซื้อ', icon: 'file-text' },
+    { id: 'workforce', label: 'จองทีมคนงานจับ-คัด-แพ็ก', icon: 'users' },
+    { id: 'logistics', label: 'เรียกรถขนส่งห้องเย็น', icon: 'truck' },
+    { id: 'apd_verify', label: 'ยืนยันตัวตนฟาร์ม (APD)', icon: 'shield-check' },
   ],
   buyer: [
-    { id: 'marketplace', label: 'ตลาดล็อตกุ้ง', icon: 'layers' },
+    { id: 'marketplace', label: 'เลือกซื้อล็อตกุ้ง', icon: 'layers' },
     { id: 'calculator', label: 'คำนวณต้นทุนถึงมือ', icon: 'calculator' },
-    { id: 'demands', label: 'ประกาศความต้องการซื้อ', icon: 'clipboard-check' },
-    { id: 'deals', label: 'ใบเสนอราคา & ดีลของฉัน', icon: 'file-text' },
+    { id: 'deals', label: 'คำสั่งซื้อ & ติดตามสถานะ', icon: 'file-text' },
     { id: 'receiving', label: 'ตรวจรับสินค้า & รีวิว', icon: 'check-circle' },
+    { id: 'demands', label: 'ประกาศความต้องการซื้อ', icon: 'clipboard-check' },
     { id: 'pro_upgrade', label: 'อัปเกรดสมาชิก Pro', icon: 'award' },
   ],
   crew_leader: [
@@ -181,6 +182,49 @@ function renderFarmerTab(state, user, tab) {
   const myDeals = state.deals.filter((d) => d.farmerId === user.id);
   const speciesOpts = SHRIMP_SPECIES.map((s) => `<option value="${s.id}">${s.nameTh}</option>`).join('');
   const provOpts = state.provinces.map((p) => `<option value="${p.id}" ${p.id === user.provinceId ? 'selected' : ''}>${p.nameTh}</option>`).join('');
+
+  if (tab === 'order_alerts') {
+    const myNotis = (state.notifications || []).filter((n) => n.targetUserId === user.id || n.role === 'farmer');
+    const incomingDeals = myDeals.filter((d) => ['RFQ_Sent', 'Quoted', 'Negotiating'].includes(d.status));
+    const unreadCount = myNotis.filter((n) => !n.read).length;
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">การแจ้งเตือนคำสั่งซื้อใหม่ (${unreadCount} ยังไม่อ่าน)</h1>
+          <p class="page-sub">แจ้งเตือนแบบ Real-time ทันทีที่มีผู้ซื้อส่งคำสั่งซื้อเข้ามาในล็อตกุ้งของฟาร์ม</p>
+        </div>
+        ${unreadCount > 0 ? `<button type="button" class="btn btn--outline btn--sm" data-action="mark-notis-read">${icon('check', 14)} <span>ทำเครื่องหมายว่าอ่านแล้ว</span></button>` : ''}
+      </div>
+
+      <div class="surface-card" style="margin-bottom:18px;">
+        <h2 class="card-title">ประวัติการแจ้งเตือนล่าสุด</h2>
+        ${
+          myNotis.length
+            ? myNotis
+                .map(
+                  (n) => `
+              <div class="list-row" style="${!n.read ? 'background:var(--ocean-soft); padding:10px 12px; border-radius:var(--radius-sm); margin-bottom:6px;' : ''}">
+                <div>
+                  <div style="font-weight:700; color:var(--ink-primary); display:flex; align-items:center; gap:6px;">
+                    ${icon('bell', 14)} <span>${n.title || 'แจ้งเตือนคำสั่งซื้อ'}</span>
+                    ${!n.read ? '<span class="badge badge--coral">ใหม่</span>' : ''}
+                  </div>
+                  <div class="text-sm text-muted" style="margin-top:3px;">${n.message}</div>
+                </div>
+                <span class="text-xs text-muted">${String(n.at || '').slice(0, 16).replace('T', ' ')}</span>
+              </div>`
+                )
+                .join('')
+            : '<p class="text-muted text-sm">ยังไม่มีการแจ้งเตือนคำสั่งซื้อใหม่</p>'
+        }
+      </div>
+
+      <div class="surface-card">
+        <h2 class="card-title">คำสั่งซื้อที่รอการยืนยันจากฟาร์ม (${incomingDeals.length} รายการ)</h2>
+        ${incomingDeals.length ? incomingDeals.map((d) => renderDealCard(state, d, user)).join('') : '<p class="text-muted text-sm">ไม่มีคำสั่งซื้อค้างรอการยืนยัน</p>'}
+      </div>
+    `;
+  }
 
   if (tab === 'overview') {
     const totalVol = myLots.reduce((s, l) => s + l.estimatedVolumeKg, 0);

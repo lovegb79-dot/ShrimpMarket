@@ -337,21 +337,57 @@ export function sendRfq(buyerUser, { lotId, volumeKg, destinationProvinceId, tra
     actualLossPct: null,
     apdNumber: '',
     reviewed: false,
+    stockReserved: true,
     auditTrail: [
       {
         status: 'RFQ_Sent',
         actor: `${u.name} (${u.tier === 'pro' ? 'Buyer Pro' : 'Buyer Free'})`,
-        note: note || `ขอใบเสนอราคา ${reqKg.toLocaleString()} กก. แนบต้นทุนถึงมือประมาณ ${lc.landedCostLow.toFixed(2)}–${lc.landedCostHigh.toFixed(2)} บ./กก.`,
+        note: note || `ส่งคำสั่งซื้อ / ขอใบเสนอราคา ${reqKg.toLocaleString()} กก. แนบต้นทุนถึงมือประมาณ ${lc.landedCostLow.toFixed(2)}–${lc.landedCostHigh.toFixed(2)} บ./กก.`,
         at: new Date().toISOString(),
       },
     ],
     is_sample: false,
   };
 
+  // หักยอดจองสต็อกอัตโนมัติ (Reserved Stock) และส่งแจ้งเตือน Real-time ไปยังฟาร์มเจ้าของล็อตทันที
+  lot.reservedKg = round2(Number(lot.reservedKg || 0) + reqKg);
   u.rfqUsedThisMonth = Number(u.rfqUsedThisMonth || 0) + 1;
   state.deals.unshift(deal);
+
+  if (!Array.isArray(state.notifications)) state.notifications = [];
+  const sp = getSpecies(lot.speciesId);
+  state.notifications.unshift({
+    id: uid('noti'),
+    role: 'farmer',
+    targetUserId: lot.farmerId,
+    dealId: deal.id,
+    type: 'new_order',
+    title: `คำสั่งซื้อใหม่จาก ${u.name}`,
+    message: `${u.name} ส่งคำสั่งซื้อ ${sp.nameTh} ไซซ์ ${lot.sizeLabel} จำนวน ${reqKg.toLocaleString()} กก. (ต้นทุนถึงมือประมาณ ${lc.landedCostLow.toFixed(0)}–${lc.landedCostHigh.toFixed(0)} บ./กก.)`,
+    read: false,
+    at: new Date().toISOString(),
+    is_sample: false,
+  });
+
   saveState(state);
   return { ok: true, deal, landedCost: lc };
+}
+
+/**
+ * ทำเครื่องหมายว่าฟาร์มอ่านการแจ้งเตือนคำสั่งซื้อแล้ว
+ */
+export function markNotificationsRead(user) {
+  if (!user) return { ok: false };
+  const state = getState();
+  let changed = false;
+  for (const n of state.notifications || []) {
+    if ((n.targetUserId === user.id || n.role === user.role) && !n.read) {
+      n.read = true;
+      changed = true;
+    }
+  }
+  if (changed) saveState(state);
+  return { ok: true };
 }
 
 /**
@@ -393,19 +429,21 @@ export function transitionDealStatus(actorUser, dealId, nextStatus, details = {}
   }
 
   if (nextStatus === 'Confirmed') {
-    if (lot && prevStatus !== 'Confirmed') {
+    if (lot && prevStatus !== 'Confirmed' && !deal.stockReserved) {
       const remaining = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
       if (deal.volumeKg > remaining) {
         return { ok: false, error: `สต็อกคงเหลือไม่พอ (${remaining.toLocaleString()} กก.) ไม่สามารถยืนยันเกินปริมาณล็อตได้ (BR-03)` };
       }
       lot.reservedKg = round2(lot.reservedKg + deal.volumeKg);
+      deal.stockReserved = true;
     }
   }
 
   if (nextStatus === 'Cancelled') {
     const stockDeductedStatuses = ['Confirmed', 'Harvest_In_Progress', 'Packing_Ready', 'In_Transit'];
-    if (lot && stockDeductedStatuses.includes(prevStatus)) {
+    if (lot && (deal.stockReserved || stockDeductedStatuses.includes(prevStatus))) {
       lot.reservedKg = Math.max(0, round2(lot.reservedKg - deal.volumeKg));
+      deal.stockReserved = false;
     }
   }
 

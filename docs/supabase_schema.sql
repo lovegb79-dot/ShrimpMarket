@@ -10,6 +10,7 @@ CREATE EXTENSION IF NOT EXISTS citext;
 -- ============================================================================
 -- 0. DROP EXISTING TABLES & ENUMS (Clean re-run without duplicate errors)
 -- ============================================================================
+DROP TABLE IF EXISTS public.market_reference_prices CASCADE;
 DROP TABLE IF EXISTS public.transport_quotes CASCADE;
 DROP TABLE IF EXISTS public.workforce_bookings CASCADE;
 DROP TABLE IF EXISTS public.rfqs_and_deals CASCADE;
@@ -1018,6 +1019,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'price_history') THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.price_history;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'notifications') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
+  END IF;
 END $$;
 
 -- ============================================================================
@@ -1152,3 +1156,54 @@ INSERT INTO public.system_settings (key, value, description) VALUES
   ('freshness_max_transit_hours', '6'::jsonb, 'ระยะเวลาขนส่งสูงสุดก่อนแจ้งเตือนความสด (ชั่วโมง)'),
   ('free_buyer_rfq_quota_per_month', '3'::jsonb, 'โควตา RFQ รายเดือนสำหรับ Buyer Free'),
   ('partner_transport_fee_per_deal', '150'::jsonb, 'ค่าประสานงานขนส่งพันธมิตร (บาท/ดีล)');
+
+
+-- ============================================================================
+-- 6. MARKET REFERENCE PRICES TABLE (Multi-year 2024-2026 Retail vs Wholesale MOC)
+-- ============================================================================
+CREATE TABLE public.market_reference_prices (
+  id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  year integer NOT NULL,
+  quarter text NOT NULL,
+  month text NOT NULL,
+  species_id text NOT NULL,
+  species_name text NOT NULL,
+  size_label text NOT NULL,
+  wholesale_price_thb numeric NOT NULL,
+  retail_price_thb numeric NOT NULL,
+  source_wholesale_url text NOT NULL DEFAULT 'https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2',
+  source_retail_url text NOT NULL DEFAULT 'https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2',
+  created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.market_reference_prices ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "demo_all_market_reference_prices" ON public.market_reference_prices;
+CREATE POLICY "demo_all_market_reference_prices" ON public.market_reference_prices FOR ALL USING (true) WITH CHECK (true);
+
+INSERT INTO public.market_reference_prices (year, quarter, month, species_id, species_name, size_label, wholesale_price_thb, retail_price_thb) VALUES
+  (2024, '2024-Q1', '2024-01', 'whiteleg', 'กุ้งขาวแวนนาไม', '30 ตัว/กก.', 205, 255),
+  (2024, '2024-Q4', '2024-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '30 ตัว/กก.', 208, 258),
+  (2025, '2025-Q1', '2025-01', 'whiteleg', 'กุ้งขาวแวนนาไม', '30 ตัว/กก.', 211, 261),
+  (2025, '2025-Q4', '2025-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '30 ตัว/กก.', 214, 264),
+  (2026, '2026-Q1', '2026-01', 'whiteleg', 'กุ้งขาวแวนนาไม', '30 ตัว/กก.', 218, 269),
+  (2026, '2026-Q4', '2026-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '30 ตัว/กก.', 221, 272),
+  (2024, '2024-Q4', '2024-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '40 ตัว/กก.', 173, 218),
+  (2025, '2025-Q4', '2025-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '40 ตัว/กก.', 179, 224),
+  (2026, '2026-Q4', '2026-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '40 ตัว/กก.', 186, 232),
+  (2024, '2024-Q4', '2024-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '50 ตัว/กก.', 155, 195),
+  (2025, '2025-Q4', '2025-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '50 ตัว/กก.', 161, 201),
+  (2026, '2026-Q4', '2026-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '50 ตัว/กก.', 168, 209),
+  (2024, '2024-Q4', '2024-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '60 ตัว/กก.', 139, 175),
+  (2025, '2025-Q4', '2025-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '60 ตัว/กก.', 145, 181),
+  (2026, '2026-Q4', '2026-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '60 ตัว/กก.', 152, 189),
+  (2024, '2024-Q4', '2024-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '70 ตัว/กก.', 125, 158),
+  (2025, '2025-Q4', '2025-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '70 ตัว/กก.', 131, 164),
+  (2026, '2026-Q4', '2026-12', 'whiteleg', 'กุ้งขาวแวนนาไม', '70 ตัว/กก.', 138, 172),
+  (2024, '2024-Q4', '2024-12', 'river_prawn', 'กุ้งก้ามกราม', '15–16 ตัว/กก.', 371, 436),
+  (2025, '2025-Q4', '2025-12', 'river_prawn', 'กุ้งก้ามกราม', '15–16 ตัว/กก.', 383, 449),
+  (2026, '2026-Q4', '2026-12', 'river_prawn', 'กุ้งก้ามกราม', '15–16 ตัว/กก.', 397, 464),
+  (2024, '2024-Q4', '2024-12', 'river_prawn', 'กุ้งก้ามกราม', '20–25 ตัว/กก.', 301, 356),
+  (2025, '2025-Q4', '2025-12', 'river_prawn', 'กุ้งก้ามกราม', '20–25 ตัว/กก.', 313, 369),
+  (2026, '2026-Q4', '2026-12', 'river_prawn', 'กุ้งก้ามกราม', '20–25 ตัว/กก.', 327, 384),
+  (2026, '2026-Q4', '2026-12', 'black_tiger', 'กุ้งกุลาดำ', '20–25 ตัว/กก.', 347, 409),
+  (2026, '2026-Q4', '2026-12', 'lobster', 'กุ้งมังกร / ล็อบสเตอร์', '2–3 ตัว/กก.', 1476, 1721);

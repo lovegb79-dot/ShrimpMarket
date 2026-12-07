@@ -24,6 +24,7 @@ import {
 } from '../src/core/workflow.js';
 import { ROLE_MENUS } from '../src/ui/views_portal.js';
 import { renderLandingPage } from '../src/ui/views_landing.js';
+import { buildAssistantReply, renderChatbotWidget } from '../src/ui/chatbot.js';
 import { getLots, createLot, createRFQ, updateDealStatus } from '../src/services/db.js';
 
 let passed = 0;
@@ -47,32 +48,23 @@ function assert(cond, msg) {
 resetState();
 logout();
 
-test('1. Public Marketplace First (5 Interactive Tabs, SVG Chart, Zero BRD Jargon, Hidden Admin Link)', () => {
+test('1. Public Storefront Landing (3 Pilot Provinces Only, Multi-Year MOC Chart, Hidden Calculator, Chatbot)', () => {
   assert(getCurrentSessionUser() === null, 'Must start logged out');
   const state = getState();
-  const marketHtml = renderLandingPage(state, 'public_market');
-  assert(marketHtml.includes('ตลาดล็อตกุ้ง'), 'Tab 1 ตลาดล็อตกุ้ง present');
-  assert(marketHtml.includes('คำนวณต้นทุนถึงมือ'), 'Tab 2 คำนวณต้นทุนถึงมือ present');
-  assert(marketHtml.includes('ทีมคนงานจับ-คัด-แพ็ก'), 'Tab 3 ทีมคนงานจับ-คัด-แพ็ก present');
-  assert(marketHtml.includes('ขนส่งห้องเย็น'), 'Tab 4 ขนส่งห้องเย็น present');
-  assert(marketHtml.includes('ราคากลาง & กราฟย้อนหลัง'), 'Tab 5 ราคากลาง & กราฟย้อนหลัง present');
-  assert(marketHtml.includes('Admin Portal') && marketHtml.includes('#/admin-login'), 'Hidden Admin Portal footer link present');
-  assert(!marketHtml.includes('portal-sidebar'), 'Must NOT show internal sidebar before login');
+  const html = renderLandingPage(state, { heroSlideIdx: 0, publicFilters: { speciesId: 'all', provinceId: 'all', listingType: 'all', search: '' }, priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' } });
+  assert(html.includes('hero-motion-wrap'), 'Ken Burns Hero Motion Slider present');
+  assert(html.includes('3 จังหวัดนำร่อง') && html.includes('ฉะเชิงเทรา') && html.includes('ชลบุรี') && html.includes('สมุทรสาคร'), '3 Pilot Provinces shown');
+  assert(html.includes('ดูรายละเอียด / สั่งซื้อ'), 'CTA button to login/order present');
+  assert(!html.includes('landedCostForm'), 'Landed Cost Calculator must be HIDDEN before login');
+  assert(!html.includes('portal-sidebar'), 'Internal sidebar must be HIDDEN before login');
+  assert(html.includes('Admin Portal') && html.includes('#/admin-login'), 'Hidden Admin Portal footer link present');
+  assert(html.includes('<svg') && html.includes('mex.moc.go.th/page/dit/checkprice/type/R/catid/2') && html.includes('mex.moc.go.th/page/dit/checkprice/type/W/catid/2'), 'Multi-year MOC Retail vs Wholesale chart & sources present');
   for (const forbiddenTerm of ['BR-12', 'KPI', '100,000', '12 สัปดาห์', 'จสค. 13 หลัก', 'APD']) {
-    assert(!marketHtml.includes(forbiddenTerm), `Public page must NOT contain BRD jargon: ${forbiddenTerm}`);
+    assert(!html.includes(forbiddenTerm), `Public page must NOT contain BRD jargon: ${forbiddenTerm}`);
   }
 
-  const calcHtml = renderLandingPage(state, 'public_calculator', {}, { weightKg: 1000, farmPricePerKg: 150, originProvinceId: 'chachoengsao', destinationProvinceId: 'bangkok', transportMode: 'cold_truck', tempC: 3.5 });
-  assert(calcHtml.includes('landedCostForm'), 'Public calculator renders live calculator form');
-
-  const crewHtml = renderLandingPage(state, 'public_crews');
-  assert(crewHtml.includes('ทีมจับกุ้งบางปะกงมืออาชีพ'), 'Public crews tab shows real crews');
-
-  const transHtml = renderLandingPage(state, 'public_transport');
-  assert(transHtml.includes('อีสเทิร์น โคลด์เชน โลจิสติกส์'), 'Public transport tab shows real providers');
-
-  const priceHtml = renderLandingPage(state, 'public_prices');
-  assert(priceHtml.includes('<svg') && priceHtml.includes('30 ตัว/กก.') && priceHtml.includes('60 ตัว/กก.'), 'Public prices tab renders SVG line chart for 30-60 pcs/kg');
+  const chatHtml = renderChatbotWidget({ open: true, messages: [] });
+  assert(chatHtml.includes('chatbot-panel') && buildAssistantReply('ราคากลางกุ้งขาว').includes('กรมการค้าภายใน'), 'Compact AI Assistant widget works');
 });
 
 test('1b. Database Service Layer (src/services/db.js) & Admin/Super Admin Email+Password Login', () => {
@@ -153,11 +145,15 @@ test('4. Landed Cost Calculator & Freshness Alert (BRD Exact Formula)', () => {
 test('5. End-to-End 10-Status Deal, Mandatory APD, 3-Part Review & Admin Real vs Sample KPI', () => {
   resetState();
   const pro = quickDemoLogin('u_buyer_pro').user;
+  const beforeRes = getState().lots.find((l) => l.id === 'lot_001').reservedKg;
   const rfq = sendRfq(pro, { lotId: 'lot_001', volumeKg: 300 });
   assert(rfq.ok, 'Pro RFQ succeeds');
+  assert(getState().lots.find((l) => l.id === 'lot_001').reservedKg === beforeRes + 300, 'Reserved stock deducted immediately on order');
+  assert(getState().notifications.some((n) => n.role === 'farmer' && n.dealId === rfq.deal.id && n.read === false), 'Farmer receives real-time unread order notification');
   const farmer = quickDemoLogin('u_farmer_01').user;
   assert(transitionDealStatus(farmer, rfq.deal.id, 'Quoted').ok, 'Quoted ok');
   assert(transitionDealStatus(farmer, rfq.deal.id, 'Confirmed').ok, 'Confirmed ok');
+  assert(getState().lots.find((l) => l.id === 'lot_001').reservedKg === beforeRes + 300, 'No double deduction on Confirmed');
   transitionDealStatus(farmer, rfq.deal.id, 'Harvest_In_Progress', { actualWeighedKg: 300 });
   transitionDealStatus(farmer, rfq.deal.id, 'Packing_Ready');
   const tr = quickDemoLogin('u_transport_01').user;

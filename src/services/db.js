@@ -420,7 +420,7 @@ export function subscribeToRealtimeChanges(onChange) {
   }
 
   syncStatus = 'connecting';
-  const watchedTables = ['products', 'rfq_requests', 'deals', 'crew_bookings', 'shipping_quotes', 'qc_records'];
+  const watchedTables = ['products', 'rfq_requests', 'deals', 'crew_bookings', 'shipping_quotes', 'qc_records', 'notifications'];
   let channel = client.channel('public-changes');
   for (const table of watchedTables) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, async (payload) => {
@@ -502,6 +502,24 @@ export function createRFQ(buyerUser, payload) {
         const dealRow = mapDealToDb(d);
         dealRow.rfq_id = rfqId;
         client.from('deals').upsert([dealRow]).then(() => {}).catch(() => {});
+        // อัปเดตยอดจองสต็อก (Reserved Stock) ในตาราง products
+        const lot = getState().lots.find((l) => l.id === d.lotId);
+        if (lot && productUuid) {
+          client.from('products')
+            .update({ reserved_qty_kg: Number(lot.reservedKg || 0), updated_at: new Date().toISOString() })
+            .eq('id', productUuid)
+            .then(() => {}).catch(() => {});
+        }
+        // ส่งการแจ้งเตือน Real-time ไปยังตาราง notifications ของฟาร์มเจ้าของล็อต
+        const farmerUuid = ensureUuid(d.farmerId || 'u_farmer_01', USER_LOCAL_TO_UUID);
+        client.from('notifications').insert([{
+          user_id: farmerUuid,
+          type: 'new_order',
+          title: `คำสั่งซื้อใหม่จาก ${d.buyerName}`,
+          body: `${d.buyerName} ส่งคำสั่งซื้อ ${d.sizeLabel} จำนวน ${d.volumeKg} กก.`,
+          link_path: '#order_alerts',
+          channel: 'in_app',
+        }]).then(() => {}).catch(() => {});
       }).catch(() => {});
     }
   }

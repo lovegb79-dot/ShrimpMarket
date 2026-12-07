@@ -1,0 +1,361 @@
+﻿year,quarter,month,species_id,species_name,size_label,wholesale_price_thb,retail_price_thb,source_wholesale_url,source_retail_url
+2024,2024-Q1,2024-01,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,205,255,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,170,215,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,152,192,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,136,172,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,122,155,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,365,430,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,295,350,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,315,375,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,245,295,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-01,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1380,1620,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,203,253,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,168,213,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,150,190,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,134,170,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,120,153,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,361,426,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,291,346,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,311,371,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,243,293,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-02,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1368,1607,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,204,254,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,169,214,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,151,191,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,135,171,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,121,154,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,363,428,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,293,348,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,313,373,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,244,294,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q1,2024-03,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1374,1614,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,207,257,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,172,217,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,154,194,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,138,174,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,124,157,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,369,434,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,299,354,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,319,379,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,247,297,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-04,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1392,1633,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,201,251,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,166,211,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,148,188,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,132,168,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,118,151,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,357,422,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,287,342,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,307,367,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,241,291,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-05,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1356,1595,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,195,244,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,160,204,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,142,182,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,126,162,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,112,144,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,345,409,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,275,329,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,295,354,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,235,284,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q2,2024-06,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1320,1557,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,193,242,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,158,202,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,140,179,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,124,159,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,110,142,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,341,405,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,271,325,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,291,350,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,233,282,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-07,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1308,1544,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,194,243,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,159,203,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,141,180,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,125,160,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,111,143,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,343,407,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,273,327,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,293,352,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,234,283,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-08,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1314,1551,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,197,247,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,162,207,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,144,184,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,128,164,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,114,147,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,349,413,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,279,333,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,299,358,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,237,287,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q3,2024-09,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1332,1570,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,200,250,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,165,210,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,147,187,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,131,167,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,117,150,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,355,420,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,285,340,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,305,364,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,240,290,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-10,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1350,1588,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,204,254,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,169,214,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,151,191,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,135,171,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,121,154,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,363,428,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,293,348,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,313,373,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,244,294,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-11,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1374,1614,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,208,258,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,173,218,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,155,195,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,139,175,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,125,158,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,371,436,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,301,356,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,321,381,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,248,298,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2024,2024-Q4,2024-12,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1398,1639,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,211,261,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,176,221,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,158,198,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,142,178,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,128,161,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,377,443,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,307,363,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,327,388,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,251,301,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-01,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1416,1658,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,209,259,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,174,219,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,156,196,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,140,176,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,126,159,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,373,438,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,303,358,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,323,383,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,249,299,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-02,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1404,1645,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,210,260,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,175,220,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,157,197,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,141,177,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,127,160,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,375,440,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,305,360,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,325,386,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,250,300,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q1,2025-03,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1410,1652,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,213,263,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,178,223,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,160,200,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,144,180,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,130,163,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,381,447,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,311,367,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,331,392,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,253,303,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-04,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1428,1670,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,207,257,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,172,217,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,154,194,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,138,174,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,124,157,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,369,434,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,299,354,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,319,379,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,247,297,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-05,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1392,1633,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,201,251,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,166,211,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,148,188,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,132,168,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,118,151,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,357,422,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,287,342,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,307,367,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,241,291,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q2,2025-06,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1356,1595,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,199,249,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,164,209,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,146,186,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,130,166,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,116,149,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,353,417,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,283,337,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,303,362,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,239,289,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-07,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1344,1582,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,200,250,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,165,210,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,147,187,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,131,167,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,117,150,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,355,420,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,285,340,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,305,364,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,240,290,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-08,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1350,1588,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,203,253,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,168,213,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,150,190,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,134,170,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,120,153,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,361,426,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,291,346,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,311,371,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,243,293,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q3,2025-09,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1368,1607,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,206,256,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,171,216,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,153,193,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,137,173,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,123,156,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,367,432,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,297,352,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,317,377,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,246,296,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-10,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1386,1626,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,210,260,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,175,220,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,157,197,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,141,177,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,127,160,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,375,440,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,305,360,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,325,386,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,250,300,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-11,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1410,1652,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,214,264,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,179,224,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,161,201,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,145,181,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,131,164,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,383,449,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,313,369,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,333,394,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,254,304,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2025,2025-Q4,2025-12,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1434,1677,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,218,269,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,183,229,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,165,206,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,149,186,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,135,169,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,391,457,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,321,377,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,341,402,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,258,309,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-01,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1458,1702,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,216,267,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,181,227,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,163,204,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,147,184,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,133,167,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,387,453,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,317,373,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,337,398,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,256,307,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-02,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1446,1689,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,217,268,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,182,228,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,164,205,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,148,185,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,134,168,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,389,455,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,319,375,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,339,400,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,257,308,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q1,2026-03,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1452,1696,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,220,271,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,185,231,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,167,208,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,151,188,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,137,171,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,395,462,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,325,382,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,345,406,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,260,311,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-04,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1470,1714,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,214,264,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,179,224,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,161,201,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,145,181,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,131,164,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,383,449,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,313,369,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,333,394,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,254,304,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-05,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1434,1677,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,208,258,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,173,218,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,155,195,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,139,175,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,125,158,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,371,436,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,301,356,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,321,381,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,248,298,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q2,2026-06,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1398,1639,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,206,256,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,171,216,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,153,193,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,137,173,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,123,156,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,367,432,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,297,352,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,317,377,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,246,296,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-07,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1386,1626,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,207,257,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,172,217,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,154,194,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,138,174,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,124,157,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,369,434,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,299,354,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,319,379,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,247,297,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-08,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1392,1633,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,210,260,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,175,220,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,157,197,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,141,177,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,127,160,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,375,440,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,305,360,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,325,386,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,250,300,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q3,2026-09,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1410,1652,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,213,263,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,178,223,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,160,200,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,144,180,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,130,163,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,381,447,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,311,367,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,331,392,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,253,303,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-10,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1428,1670,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,217,268,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,182,228,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,164,205,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,148,185,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,134,168,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,389,455,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,319,375,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,339,400,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,257,308,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-11,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1452,1696,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,whiteleg,กุ้งขาวแวนนาไม,30 ตัว/กก.,221,272,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,whiteleg,กุ้งขาวแวนนาไม,40 ตัว/กก.,186,232,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,whiteleg,กุ้งขาวแวนนาไม,50 ตัว/กก.,168,209,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,whiteleg,กุ้งขาวแวนนาไม,60 ตัว/กก.,152,189,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,whiteleg,กุ้งขาวแวนนาไม,70 ตัว/กก.,138,172,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,river_prawn,กุ้งก้ามกราม,15–16 ตัว/กก.,397,464,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,river_prawn,กุ้งก้ามกราม,20–25 ตัว/กก.,327,384,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,black_tiger,กุ้งกุลาดำ,20–25 ตัว/กก.,347,409,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,black_tiger,กุ้งกุลาดำ,30–40 ตัว/กก.,261,312,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
+2026,2026-Q4,2026-12,lobster,กุ้งมังกร / ล็อบสเตอร์,2–3 ตัว/กก.,1476,1721,https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2,https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2
