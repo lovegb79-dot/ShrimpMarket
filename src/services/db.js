@@ -1,11 +1,18 @@
 /**
  * ShrimpMarket — Real-Time Supabase Database Service Layer
+ * 100% Aligned with Data Dictionary (`docs/reference/ShrimpMarket Data Dictionary.xlsx`)
+ *
+ * Tables used:
+ *  - `products` (+ `farms`, `shrimp_types`, `product_images`, `locations`)
+ *  - `rfq_requests`, `deals`, `deal_status_history`
+ *  - `crew_bookings`, `crews`, `qc_records`
+ *  - `shipping_quotes`, `shipping_providers`, `shipments`
  *
  * - Primary backend: Supabase PostgreSQL + Realtime (`supabase.channel('public-changes')`)
- * - Local optimistic cache: `src/core/store.js` (so UI responds instantaneously and works seamlessly even before SQL schema is executed or in offline unit tests)
+ * - Local optimistic cache: `src/core/store.js` (instant UI response & offline testability)
  */
 
-import { getState, saveState, uid } from '../core/store.js';
+import { getState, saveState } from '../core/store.js';
 import {
   createLotListing,
   sendRfq,
@@ -23,139 +30,317 @@ export function getSupabaseSyncStatus() {
   return syncStatus;
 }
 
-/* ==================== ROW MAPPERS (Snake <-> Camel) ==================== */
-function mapLotFromDb(r) {
+/* ==================== DATA DICTIONARY UUID & ENUM MAPS ==================== */
+
+const LOCATION_CODE_TO_UUID = {
+  chachoengsao: '10000000-0000-4000-8000-000000000001',
+  chonburi: '10000000-0000-4000-8000-000000000002',
+  samut_sakhon: '10000000-0000-4000-8000-000000000003',
+  bangkok: '10000000-0000-4000-8000-000000000004',
+};
+const UUID_TO_LOCATION_CODE = Object.fromEntries(
+  Object.entries(LOCATION_CODE_TO_UUID).map(([k, v]) => [v, k]),
+);
+
+const SPECIES_CODE_TO_UUID = {
+  whiteleg: '20000000-0000-4000-8000-000000000001',
+  river_prawn: '20000000-0000-4000-8000-000000000002',
+  black_tiger: '20000000-0000-4000-8000-000000000003',
+  lobster: '20000000-0000-4000-8000-000000000004',
+};
+const UUID_TO_SPECIES_CODE = Object.fromEntries(
+  Object.entries(SPECIES_CODE_TO_UUID).map(([k, v]) => [v, k]),
+);
+
+const USER_LOCAL_TO_UUID = {
+  u_farmer_01: '30000000-0000-4000-8000-000000000001',
+  u_farmer_02: '30000000-0000-4000-8000-000000000002',
+  u_buyer_free: '30000000-0000-4000-8000-000000000003',
+  u_buyer_pro: '30000000-0000-4000-8000-000000000004',
+  u_crew_01: '30000000-0000-4000-8000-000000000005',
+  u_transport_01: '30000000-0000-4000-8000-000000000006',
+  u_admin_01: '30000000-0000-4000-8000-000000000007',
+};
+const UUID_TO_USER_LOCAL = Object.fromEntries(
+  Object.entries(USER_LOCAL_TO_UUID).map(([k, v]) => [v, k]),
+);
+
+const FARM_OWNER_TO_UUID = {
+  u_farmer_01: '40000000-0000-4000-8000-000000000001',
+  u_farmer_02: '40000000-0000-4000-8000-000000000002',
+};
+
+const CREW_LOCAL_TO_UUID = {
+  crew_01: '70000000-0000-4000-8000-000000000001',
+};
+
+const PROVIDER_LOCAL_TO_UUID = {
+  u_transport_01: '80000000-0000-4000-8000-000000000001',
+};
+
+const PRODUCT_LOCAL_TO_UUID = {
+  lot_001: '51000000-0000-4000-8000-000000000001',
+  lot_002: '51000000-0000-4000-8000-000000000002',
+  lot_003: '51000000-0000-4000-8000-000000000003',
+  lot_004: '51000000-0000-4000-8000-000000000004',
+};
+
+const DEAL_LOCAL_TO_UUID = {
+  deal_001: '61000000-0000-4000-8000-000000000001',
+  deal_002: '61000000-0000-4000-8000-000000000002',
+};
+
+const BOOKING_LOCAL_TO_UUID = {
+  cb_001: '71000000-0000-4000-8000-000000000001',
+};
+
+const DEAL_STATUS_TO_DB = {
+  RFQ_Sent: 'pending_response',
+  Quoted: 'quotation_sent',
+  Negotiating: 'negotiating',
+  Confirmed: 'confirmed',
+  Harvest_Scheduled: 'preparing_harvest',
+  Harvested_Weighed: 'preparing_shipment',
+  In_Transit: 'shipping',
+  Delivered: 'delivered',
+  Completed: 'completed',
+  Cancelled: 'cancelled',
+};
+const DEAL_STATUS_FROM_DB = Object.fromEntries(
+  Object.entries(DEAL_STATUS_TO_DB).map(([k, v]) => [v, k]),
+);
+
+const PRODUCT_STATUS_TO_DB = {
+  Draft: 'draft',
+  Pending: 'pending_approval',
+  Published: 'published',
+  Reserved: 'reserved',
+  Sold_Out: 'sold_out',
+  Expired: 'expired',
+  Rejected: 'rejected',
+};
+const PRODUCT_STATUS_FROM_DB = Object.fromEntries(
+  Object.entries(PRODUCT_STATUS_TO_DB).map(([k, v]) => [v, k]),
+);
+
+const BOOKING_STATUS_TO_DB = {
+  Pending: 'requested',
+  Confirmed: 'accepted',
+  Declined: 'declined',
+  Expired: 'expired',
+  Completed: 'completed',
+  Cancelled: 'cancelled',
+};
+const BOOKING_STATUS_FROM_DB = Object.fromEntries(
+  Object.entries(BOOKING_STATUS_TO_DB).map(([k, v]) => [v, k]),
+);
+
+const SHIPPING_MODE_TO_DB = {
+  cold_truck: 'partner_truck',
+  partner_truck: 'partner_truck',
+  farm_own: 'farm_own',
+  parcel: 'parcel',
+  buyer_pickup: 'buyer_pickup',
+};
+const SHIPPING_MODE_FROM_DB = {
+  partner_truck: 'cold_truck',
+  farm_own: 'farm_own',
+  parcel: 'parcel',
+  buyer_pickup: 'buyer_pickup',
+};
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const dynamicUuidMap = new Map();
+
+function ensureUuid(id, staticMap = null) {
+  if (id && UUID_REGEX.test(id)) return id;
+  if (id && staticMap && staticMap[id]) return staticMap[id];
+  if (id && dynamicUuidMap.has(id)) return dynamicUuidMap.get(id);
+  const generated =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+        });
+  if (id) dynamicUuidMap.set(id, generated);
+  return generated;
+}
+
+/* ==================== ROW MAPPERS (Data Dictionary <-> UI State) ==================== */
+
+function mapProductFromDb(r) {
+  const farm = r.farms || {};
+  const species = r.shrimp_types || {};
+  const images = Array.isArray(r.product_images) ? r.product_images : [];
+  const primaryImg = images.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))[0]?.storage_path || 'assets/shrimp-a1.png';
+  const sizeMin = Number(r.size_min || 45);
+  const sizeMax = Number(r.size_max || 55);
+  const harvestStart = r.harvest_from || '2026-12-20';
+  const daysUntil = Math.max(0, Math.round((new Date(harvestStart) - new Date()) / 86400000));
+  const publishedHoursAgo = r.published_at
+    ? Math.max(0, Math.round((Date.now() - new Date(r.published_at).getTime()) / 3600000))
+    : 24;
+
   return {
     id: r.id,
-    farmerId: r.farmer_id || 'u_farmer_01',
-    farmerName: r.farmer_name,
-    farmerVerified: Boolean(r.farmer_verified),
-    provinceId: r.province_id,
-    pondName: r.pond_name,
-    listingType: r.listing_type || 'pre_harvest',
-    speciesId: r.species_id || 'whiteleg',
-    sizeMinPcs: Number(r.size_min_pcs || 45),
-    sizeMaxPcs: Number(r.size_max_pcs || 55),
-    sizeLabel: r.size_label,
-    estimatedVolumeKg: Number(r.estimated_volume_kg || 0),
-    reservedKg: Number(r.reserved_kg || 0),
-    actualWeighedKg: r.actual_weighed_kg !== null && r.actual_weighed_kg !== undefined ? Number(r.actual_weighed_kg) : null,
-    farmPricePerKg: Number(r.farm_price_per_kg || 0),
-    moqKg: Number(r.moq_kg || 100),
-    splittable: r.splittable !== false,
-    harvestDateStart: r.harvest_date_start || '2026-12-20',
-    harvestDateEnd: r.harvest_date_end || r.harvest_date_start || '2026-12-22',
-    daysUntilHarvest: Number(r.days_until_harvest || 0),
-    isPromo: Boolean(r.is_promo),
-    promoPublishedHoursAgo: Number(r.promo_published_hours_ago ?? 24),
-    status: r.status || 'Published',
-    shrimpImage: r.shrimp_image || 'assets/shrimp-a1.png',
-    notes: r.notes || '',
+    farmerId: UUID_TO_USER_LOCAL[farm.owner_id] || farm.owner_id || 'u_farmer_01',
+    farmId: r.farm_id,
+    farmerName: farm.farm_name || 'ฟาร์มสมาชิก ShrimpMarket',
+    farmerVerified: farm.verification_status === 'verified',
+    provinceId: UUID_TO_LOCATION_CODE[farm.province_id] || 'chachoengsao',
+    pondName: r.harvest_plans?.notes || 'บ่อเลี้ยงมาตรฐาน',
+    listingType: r.listing_kind || 'pre_harvest',
+    speciesId: species.code || UUID_TO_SPECIES_CODE[r.shrimp_type_id] || 'whiteleg',
+    sizeMinPcs: sizeMin,
+    sizeMaxPcs: sizeMax,
+    sizeLabel: r.shrimp_sizes?.label || `${sizeMin}–${sizeMax} ตัว/กก.`,
+    estimatedVolumeKg: Number(r.available_qty_kg || 0),
+    reservedKg: Number(r.reserved_qty_kg || 0),
+    actualWeighedKg: r.harvest_plans?.actual_qty_kg != null ? Number(r.harvest_plans.actual_qty_kg) : null,
+    farmPricePerKg: Number(r.price_per_kg || 0),
+    moqKg: Number(r.min_order_kg || 100),
+    splittable: r.can_split !== false,
+    harvestDateStart: harvestStart,
+    harvestDateEnd: r.harvest_to || harvestStart,
+    daysUntilHarvest: daysUntil,
+    isPromo: Boolean(r.is_promotion),
+    promoPublishedHoursAgo: publishedHoursAgo,
+    status: PRODUCT_STATUS_FROM_DB[r.status] || 'Published',
+    shrimpImage: primaryImg,
+    notes: r.description || '',
     is_sample: Boolean(r.is_sample),
   };
 }
 
-function mapLotToDb(l) {
+function mapProductToDb(l) {
+  const id = ensureUuid(l.id, PRODUCT_LOCAL_TO_UUID);
+  const farmId = l.farmId && UUID_REGEX.test(l.farmId)
+    ? l.farmId
+    : FARM_OWNER_TO_UUID[l.farmerId] || FARM_OWNER_TO_UUID.u_farmer_01;
   return {
-    id: l.id,
-    farmer_id: l.farmerId,
-    farmer_name: l.farmerName,
-    farmer_verified: Boolean(l.farmerVerified),
-    province_id: l.provinceId,
-    pond_name: l.pondName,
-    listing_type: l.listingType,
-    species_id: l.speciesId,
-    size_min_pcs: l.sizeMinPcs,
-    size_max_pcs: l.sizeMaxPcs,
-    size_label: l.sizeLabel,
-    estimated_volume_kg: l.estimatedVolumeKg,
-    reserved_kg: l.reservedKg,
-    actual_weighed_kg: l.actualWeighedKg,
-    farm_price_per_kg: l.farmPricePerKg,
-    moq_kg: l.moqKg,
-    splittable: l.splittable,
-    harvest_date_start: l.harvestDateStart,
-    harvest_date_end: l.harvestDateEnd,
-    days_until_harvest: l.daysUntilHarvest,
-    is_promo: l.isPromo,
-    promo_published_hours_ago: l.promoPublishedHoursAgo,
-    status: l.status,
-    shrimp_image: l.shrimpImage,
-    notes: l.notes,
+    id,
+    farm_id: farmId,
+    shrimp_type_id: SPECIES_CODE_TO_UUID[l.speciesId] || SPECIES_CODE_TO_UUID.whiteleg,
+    size_min: Number(l.sizeMinPcs || 45),
+    size_max: Number(l.sizeMaxPcs || 55),
+    listing_kind: l.listingType === 'ready_stock' ? 'ready_stock' : 'pre_harvest',
+    is_estimate: l.listingType !== 'ready_stock',
+    price_per_kg: Number(l.farmPricePerKg || 0),
+    available_qty_kg: Number(l.estimatedVolumeKg || 0),
+    reserved_qty_kg: Number(l.reservedKg || 0),
+    min_order_kg: Number(l.moqKg || 1),
+    can_split: l.splittable !== false,
+    harvest_from: l.harvestDateStart || new Date().toISOString().slice(0, 10),
+    harvest_to: l.harvestDateEnd || l.harvestDateStart || new Date().toISOString().slice(0, 10),
+    selling_until: l.harvestDateEnd || l.harvestDateStart || new Date().toISOString().slice(0, 10),
+    is_promotion: Boolean(l.isPromo),
+    description: l.notes || '',
+    status: PRODUCT_STATUS_TO_DB[l.status] || 'published',
+    published_at: new Date().toISOString(),
     is_sample: Boolean(l.is_sample),
+    updated_at: new Date().toISOString(),
   };
 }
 
 function mapDealFromDb(r) {
+  const farm = r.farms || {};
+  const buyer = r.buyer || {};
+  const species = r.shrimp_types || {};
+  const rfq = r.rfq_requests || {};
+  const quote = Array.isArray(r.shipping_quotes) && r.shipping_quotes.length > 0 ? r.shipping_quotes[0] : null;
+  const pricePerKg = Number(r.price_per_kg || 0);
+  const qtyKg = Number(r.qty_kg || 0);
+
   return {
     id: r.id,
-    lotId: r.lot_id,
-    speciesId: r.species_id || 'whiteleg',
-    sizeLabel: r.size_label,
-    farmerId: r.farmer_id || 'u_farmer_01',
-    farmerName: r.farmer_name,
-    farmerPhone: r.farmer_phone || '081-456-7890',
-    farmerLine: r.farmer_line || '@shrimpmarket_oa',
-    buyerId: r.buyer_id || 'u_buyer_pro',
-    buyerName: r.buyer_name,
-    buyerTier: r.buyer_tier || 'free',
-    buyerPhone: r.buyer_phone || '082-999-8877',
-    originProvinceId: r.origin_province_id || 'chachoengsao',
-    destinationProvinceId: r.destination_province_id || 'bangkok',
-    volumeKg: Number(r.volume_kg || 0),
-    quotedPricePerKg: Number(r.quoted_price_per_kg || 0),
-    estimatedLandedLow: Number(r.estimated_landed_low || 0),
-    estimatedLandedHigh: Number(r.estimated_landed_high || 0),
-    transportMode: r.transport_mode || 'cold_truck',
-    transporterName: r.transporter_name || 'รถห้องเย็นพันธมิตร',
-    transportQuoteBaht: Number(r.transport_quote_baht || 0),
-    status: r.status || 'RFQ_Sent',
-    actualWeighedKg: r.actual_weighed_kg !== null ? Number(r.actual_weighed_kg) : null,
-    actualReceivedKg: r.actual_received_kg !== null ? Number(r.actual_received_kg) : null,
-    recordedTempC: r.recorded_temp_c !== null ? Number(r.recorded_temp_c) : null,
-    transitHours: r.transit_hours !== null ? Number(r.transit_hours) : 2.0,
-    actualLossPct: r.actual_loss_pct !== null ? Number(r.actual_loss_pct) : null,
-    apdNumber: r.apd_number || '',
-    reviewed: Boolean(r.reviewed),
-    auditTrail: Array.isArray(r.audit_trail) ? r.audit_trail : [],
+    lotId: r.product_id,
+    speciesId: species.code || UUID_TO_SPECIES_CODE[r.shrimp_type_id] || 'whiteleg',
+    sizeLabel: rfq.size_min && rfq.size_max ? `${rfq.size_min}–${rfq.size_max} ตัว/กก.` : '45–55 ตัว/กก.',
+    farmerId: UUID_TO_USER_LOCAL[farm.owner_id] || farm.owner_id || 'u_farmer_01',
+    farmId: r.farm_id,
+    farmerName: farm.farm_name || 'ฟาร์มสมาชิก ShrimpMarket',
+    farmerPhone: farm.phone || '081-456-7890',
+    farmerLine: farm.line_id || '@shrimpmarket_oa',
+    buyerId: UUID_TO_USER_LOCAL[r.buyer_id] || r.buyer_id || 'u_buyer_pro',
+    buyerName: buyer.display_name || 'ผู้ซื้อสมาชิก',
+    buyerTier: r.buyer_id === USER_LOCAL_TO_UUID.u_buyer_pro ? 'pro' : 'free',
+    buyerPhone: buyer.phone || '082-999-8877',
+    originProvinceId: UUID_TO_LOCATION_CODE[farm.province_id] || 'chachoengsao',
+    destinationProvinceId: UUID_TO_LOCATION_CODE[rfq.delivery_province_id] || 'bangkok',
+    volumeKg: qtyKg,
+    quotedPricePerKg: pricePerKg,
+    estimatedLandedLow: Number((pricePerKg * 1.14).toFixed(2)),
+    estimatedLandedHigh: Number((pricePerKg * 1.22).toFixed(2)),
+    transportMode: SHIPPING_MODE_FROM_DB[r.shipping_mode] || 'cold_truck',
+    transporterName: quote?.shipping_providers?.name || 'รถห้องเย็นพันธมิตร',
+    transportQuoteBaht: Number(quote?.transport_cost || 0),
+    status: DEAL_STATUS_FROM_DB[r.status] || 'RFQ_Sent',
+    actualWeighedKg: r.delivered_qty_kg != null ? Number(r.delivered_qty_kg) : null,
+    actualReceivedKg: r.delivered_qty_kg != null ? Number(r.delivered_qty_kg) : null,
+    recordedTempC: null,
+    transitHours: Number(quote?.est_travel_hours || 2.0),
+    actualLossPct: null,
+    apdNumber: r.apd_no || '',
+    reviewed: false,
+    auditTrail: Array.isArray(r.deal_status_history)
+      ? r.deal_status_history.map((h) => ({
+          at: h.changed_at,
+          from: DEAL_STATUS_FROM_DB[h.from_status] || h.from_status,
+          to: DEAL_STATUS_FROM_DB[h.to_status] || h.to_status,
+          actor: h.changed_by || 'system',
+          note: h.reason || '',
+        }))
+      : [],
     is_sample: Boolean(r.is_sample),
   };
 }
 
 function mapDealToDb(d) {
+  const id = ensureUuid(d.id, DEAL_LOCAL_TO_UUID);
+  const buyerId = ensureUuid(d.buyerId, USER_LOCAL_TO_UUID);
+  const farmId = d.farmId && UUID_REGEX.test(d.farmId)
+    ? d.farmId
+    : FARM_OWNER_TO_UUID[d.farmerId] || FARM_OWNER_TO_UUID.u_farmer_01;
+  const productId = d.lotId ? ensureUuid(d.lotId, PRODUCT_LOCAL_TO_UUID) : null;
+  const qtyKg = Number(d.volumeKg || 0);
+  const pricePerKg = Number(d.quotedPricePerKg || 0);
+
   return {
-    id: d.id,
-    lot_id: d.lotId,
-    species_id: d.speciesId,
-    size_label: d.sizeLabel,
-    farmer_id: d.farmerId,
-    farmer_name: d.farmerName,
-    farmer_phone: d.farmerPhone,
-    farmer_line: d.farmerLine,
-    buyer_id: d.buyerId,
-    buyer_name: d.buyerName,
-    buyer_tier: d.buyerTier,
-    buyer_phone: d.buyerPhone,
-    origin_province_id: d.originProvinceId,
-    destination_province_id: d.destinationProvinceId,
-    volume_kg: d.volumeKg,
-    quoted_price_per_kg: d.quotedPricePerKg,
-    estimated_landed_low: d.estimatedLandedLow,
-    estimated_landed_high: d.estimatedLandedHigh,
-    transport_mode: d.transportMode,
-    transporter_name: d.transporterName,
-    transport_quote_baht: d.transportQuoteBaht,
-    status: d.status,
-    actual_weighed_kg: d.actualWeighedKg,
-    actual_received_kg: d.actualReceivedKg,
-    recorded_temp_c: d.recordedTempC,
-    transit_hours: d.transitHours,
-    actual_loss_pct: d.actualLossPct,
-    apd_number: d.apdNumber || '',
-    reviewed: Boolean(d.reviewed),
-    audit_trail: d.auditTrail || [],
+    id,
+    buyer_id: buyerId,
+    farm_id: farmId,
+    product_id: productId,
+    shrimp_type_id: SPECIES_CODE_TO_UUID[d.speciesId] || SPECIES_CODE_TO_UUID.whiteleg,
+    qty_kg: qtyKg,
+    price_per_kg: pricePerKg,
+    gmv: Number((qtyKg * pricePerKg).toFixed(2)),
+    shipping_mode: SHIPPING_MODE_TO_DB[d.transportMode] || 'partner_truck',
+    delivered_qty_kg: d.actualReceivedKg ?? d.actualWeighedKg ?? null,
+    apd_no: d.apdNumber || null,
+    status: DEAL_STATUS_TO_DB[d.status] || 'pending_response',
+    status_changed_at: new Date().toISOString(),
     is_sample: Boolean(d.is_sample),
     updated_at: new Date().toISOString(),
+  };
+}
+
+function mapCrewBookingFromDb(b) {
+  return {
+    id: b.id,
+    crewId: b.crew_id,
+    crewName: b.crews?.name || 'ทีมจับกุ้งพันธมิตร',
+    lotId: b.harvest_plan_id || b.deal_id || 'lot_001',
+    farmerId: UUID_TO_USER_LOCAL[b.requested_by] || b.requested_by || 'u_farmer_01',
+    farmerName: b.farms?.farm_name || 'ฟาร์มสมาชิก ShrimpMarket',
+    harvestDate: b.work_date,
+    estimatedVolumeKg: Number(b.qty_kg || 0),
+    rateAmount: Number(b.agreed_rate || 0),
+    status: BOOKING_STATUS_FROM_DB[b.status] || 'Pending',
+    bookedAt: b.created_at,
+    deadlineAt: b.respond_by,
+    actualWeighing: null,
+    is_sample: Boolean(b.is_sample),
   };
 }
 
@@ -168,22 +353,31 @@ export async function syncFromSupabase() {
     return { ok: false, mode: 'local_fallback' };
   }
   try {
-    const [lotsRes, dealsRes, bookingsRes] = await Promise.all([
-      client.from('shrimp_lots').select('*').order('created_at', { ascending: false }),
-      client.from('rfqs_and_deals').select('*').order('created_at', { ascending: false }),
-      client.from('workforce_bookings').select('*').order('created_at', { ascending: false }),
+    const [productsRes, dealsRes, bookingsRes] = await Promise.all([
+      client
+        .from('products')
+        .select('*, farms(farm_name, owner_id, province_id, verification_status), shrimp_types(code, name_th), shrimp_sizes(label), product_images(storage_path, sort_order), harvest_plans(notes, actual_qty_kg)')
+        .order('created_at', { ascending: false }),
+      client
+        .from('deals')
+        .select('*, farms(farm_name, owner_id, province_id, phone, line_id), buyer:users!deals_buyer_id_fkey(display_name, phone), shrimp_types(code), rfq_requests(size_min, size_max, delivery_province_id), deal_status_history(from_status, to_status, changed_by, reason, changed_at), shipping_quotes(transport_cost, est_travel_hours, shipping_providers(name))')
+        .order('created_at', { ascending: false }),
+      client
+        .from('crew_bookings')
+        .select('*, crews(name), farms(farm_name)')
+        .order('created_at', { ascending: false }),
     ]);
 
-    if (lotsRes.error && dealsRes.error) {
+    if (productsRes.error && dealsRes.error) {
       syncStatus = 'local_fallback';
-      return { ok: false, mode: 'local_fallback', error: lotsRes.error.message };
+      return { ok: false, mode: 'local_fallback', error: productsRes.error.message };
     }
 
     const state = getState();
     let updated = false;
 
-    if (!lotsRes.error && Array.isArray(lotsRes.data) && lotsRes.data.length > 0) {
-      state.lots = lotsRes.data.map(mapLotFromDb);
+    if (!productsRes.error && Array.isArray(productsRes.data) && productsRes.data.length > 0) {
+      state.lots = productsRes.data.map(mapProductFromDb);
       updated = true;
     }
     if (!dealsRes.error && Array.isArray(dealsRes.data) && dealsRes.data.length > 0) {
@@ -191,22 +385,7 @@ export async function syncFromSupabase() {
       updated = true;
     }
     if (!bookingsRes.error && Array.isArray(bookingsRes.data) && bookingsRes.data.length > 0) {
-      state.crewBookings = bookingsRes.data.map((b) => ({
-        id: b.id,
-        crewId: b.crew_id,
-        crewName: b.crew_name,
-        lotId: b.lot_id,
-        farmerId: b.farmer_id,
-        farmerName: b.farmer_name,
-        harvestDate: b.harvest_date,
-        estimatedVolumeKg: Number(b.estimated_volume_kg || 0),
-        rateAmount: Number(b.rate_amount || 0),
-        status: b.status || 'Pending',
-        bookedAt: b.booked_at,
-        deadlineAt: b.deadline_at,
-        actualWeighing: b.actual_weighing || null,
-        is_sample: Boolean(b.is_sample),
-      }));
+      state.crewBookings = bookingsRes.data.map(mapCrewBookingFromDb);
       updated = true;
     }
 
@@ -220,8 +399,8 @@ export async function syncFromSupabase() {
 }
 
 /**
- * Subscribe to Supabase Real-time changes across `shrimp_lots`, `rfqs_and_deals`,
- * `workforce_bookings`, and `transport_quotes` via `supabase.channel('public-changes')`.
+ * Subscribe to Supabase Real-time changes across Data Dictionary tables:
+ * `products`, `rfq_requests`, `deals`, `crew_bookings`, `shipping_quotes`, `qc_records`
  */
 export function subscribeToRealtimeChanges(onChange) {
   const client = getSupabaseClient();
@@ -233,27 +412,18 @@ export function subscribeToRealtimeChanges(onChange) {
   }
 
   syncStatus = 'connecting';
-  realtimeChannel = client
-    .channel('public-changes')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'shrimp_lots' }, async (payload) => {
+  const watchedTables = ['products', 'rfq_requests', 'deals', 'crew_bookings', 'shipping_quotes', 'qc_records'];
+  let channel = client.channel('public-changes');
+  for (const table of watchedTables) {
+    channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, async (payload) => {
       await syncFromSupabase();
-      if (typeof onChange === 'function') onChange('shrimp_lots', payload);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'rfqs_and_deals' }, async (payload) => {
-      await syncFromSupabase();
-      if (typeof onChange === 'function') onChange('rfqs_and_deals', payload);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'workforce_bookings' }, async (payload) => {
-      await syncFromSupabase();
-      if (typeof onChange === 'function') onChange('workforce_bookings', payload);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'transport_quotes' }, async (payload) => {
-      await syncFromSupabase();
-      if (typeof onChange === 'function') onChange('transport_quotes', payload);
-    })
-    .subscribe((status) => {
-      if (status === 'SUBSCRIBED') syncStatus = 'connected';
+      if (typeof onChange === 'function') onChange(table, payload);
     });
+  }
+
+  realtimeChannel = channel.subscribe((status) => {
+    if (status === 'SUBSCRIBED') syncStatus = 'connected';
+  });
 
   return realtimeChannel;
 }
@@ -279,7 +449,16 @@ export function createLot(farmerUser, payload) {
   if (res.ok) {
     const client = getSupabaseClient();
     if (client) {
-      client.from('shrimp_lots').upsert([mapLotToDb(res.lot)]).then(() => {}).catch(() => {});
+      const dbRow = mapProductToDb(res.lot);
+      client.from('products').upsert([dbRow]).then(() => {
+        if (res.lot.shrimpImage) {
+          client.from('product_images').insert([{
+            product_id: dbRow.id,
+            storage_path: res.lot.shrimpImage,
+            sort_order: 0,
+          }]).then(() => {}).catch(() => {});
+        }
+      }).catch(() => {});
     }
   }
   return res;
@@ -290,21 +469,61 @@ export function createRFQ(buyerUser, payload) {
   if (res.ok) {
     const client = getSupabaseClient();
     if (client) {
-      client.from('rfqs_and_deals').upsert([mapDealToDb(res.deal)]).then(() => {}).catch(() => {});
+      const d = res.deal;
+      const rfqId = ensureUuid(`rfq_${d.id}`);
+      const buyerUuid = ensureUuid(d.buyerId, USER_LOCAL_TO_UUID);
+      const farmUuid = FARM_OWNER_TO_UUID[d.farmerId] || FARM_OWNER_TO_UUID.u_farmer_01;
+      const productUuid = d.lotId ? ensureUuid(d.lotId, PRODUCT_LOCAL_TO_UUID) : null;
+      const speciesUuid = SPECIES_CODE_TO_UUID[d.speciesId] || SPECIES_CODE_TO_UUID.whiteleg;
+      const destProvUuid = LOCATION_CODE_TO_UUID[d.destinationProvinceId] || LOCATION_CODE_TO_UUID.bangkok;
+
+      client.from('rfq_requests').upsert([{
+        id: rfqId,
+        buyer_id: buyerUuid,
+        farm_id: farmUuid,
+        product_id: productUuid,
+        shrimp_type_id: speciesUuid,
+        size_min: 45,
+        size_max: 55,
+        qty_kg: Number(d.volumeKg || 0),
+        needed_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        delivery_province_id: destProvUuid,
+        status: 'submitted',
+        is_sample: false,
+      }]).then(() => {
+        const dealRow = mapDealToDb(d);
+        dealRow.rfq_id = rfqId;
+        client.from('deals').upsert([dealRow]).then(() => {}).catch(() => {});
+      }).catch(() => {});
     }
   }
   return res;
 }
 
 export function updateDealStatus(actorUser, dealId, nextStatus, details = {}) {
+  const prevDeal = getState().deals.find((x) => x.id === dealId);
+  const prevStatus = prevDeal?.status || null;
   const res = transitionDealStatus(actorUser, dealId, nextStatus, details);
   if (res.ok) {
     const client = getSupabaseClient();
     if (client) {
-      client.from('rfqs_and_deals').upsert([mapDealToDb(res.deal)]).then(() => {}).catch(() => {});
+      const dealRow = mapDealToDb(res.deal);
+      client.from('deals').upsert([dealRow]).then(() => {
+        client.from('deal_status_history').insert([{
+          deal_id: dealRow.id,
+          from_status: prevStatus ? (DEAL_STATUS_TO_DB[prevStatus] || 'pending_response') : null,
+          to_status: DEAL_STATUS_TO_DB[nextStatus] || 'pending_response',
+          changed_by: ensureUuid(actorUser?.id || 'u_admin_01', USER_LOCAL_TO_UUID),
+          reason: details.note || '',
+        }]).then(() => {}).catch(() => {});
+      }).catch(() => {});
+
       const lot = getState().lots.find((l) => l.id === res.deal.lotId);
       if (lot) {
-        client.from('shrimp_lots').update({ reserved_kg: lot.reservedKg }).eq('id', lot.id).then(() => {}).catch(() => {});
+        client.from('products')
+          .update({ reserved_qty_kg: Number(lot.reservedKg || 0), updated_at: new Date().toISOString() })
+          .eq('id', ensureUuid(lot.id, PRODUCT_LOCAL_TO_UUID))
+          .then(() => {}).catch(() => {});
       }
     }
   }
@@ -317,20 +536,18 @@ export function createWorkforceBooking(farmerUser, payload) {
     const client = getSupabaseClient();
     if (client) {
       const b = res.booking;
-      client.from('workforce_bookings').upsert([{
-        id: b.id,
-        crew_id: b.crewId,
-        crew_name: b.crewName,
-        lot_id: b.lotId,
-        farmer_id: b.farmerId,
-        farmer_name: b.farmerName,
-        harvest_date: b.harvestDate,
-        estimated_volume_kg: b.estimatedVolumeKg,
-        rate_amount: b.rateAmount,
-        status: b.status,
-        booked_at: b.bookedAt,
-        deadline_at: b.deadlineAt,
-        actual_weighing: b.actualWeighing,
+      client.from('crew_bookings').upsert([{
+        id: ensureUuid(b.id, BOOKING_LOCAL_TO_UUID),
+        crew_id: ensureUuid(b.crewId, CREW_LOCAL_TO_UUID),
+        farm_id: FARM_OWNER_TO_UUID[b.farmerId] || FARM_OWNER_TO_UUID.u_farmer_01,
+        requested_by: ensureUuid(farmerUser?.id || b.farmerId, USER_LOCAL_TO_UUID),
+        work_date: b.harvestDate || new Date().toISOString().slice(0, 10),
+        task: 'harvest',
+        qty_kg: Number(b.estimatedVolumeKg || 0),
+        rate_type: 'per_round',
+        agreed_rate: Number(b.rateAmount || 0),
+        status: BOOKING_STATUS_TO_DB[b.status] || 'requested',
+        respond_by: b.deadlineAt || new Date(Date.now() + 24 * 3600000).toISOString(),
         is_sample: false,
       }]).then(() => {}).catch(() => {});
     }
@@ -343,10 +560,20 @@ export function saveHarvestWeighing(crewUser, bookingId, payload) {
   if (res.ok) {
     const client = getSupabaseClient();
     if (client) {
-      client.from('workforce_bookings').update({
-        status: res.booking.status,
-        actual_weighing: res.booking.actualWeighing,
-      }).eq('id', bookingId).then(() => {}).catch(() => {});
+      const bookingUuid = ensureUuid(bookingId, BOOKING_LOCAL_TO_UUID);
+      client.from('crew_bookings')
+        .update({ status: 'completed', responded_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq('id', bookingUuid)
+        .then(() => {}).catch(() => {});
+
+      client.from('qc_records').insert([{
+        stage: 'sorting',
+        recorded_by: ensureUuid(crewUser?.id || 'u_crew_01', USER_LOCAL_TO_UUID),
+        weight_kg: Number(res.booking.actualWeighing?.actualKg || 0),
+        size_breakdown: { actual_size_pcs: res.booking.actualWeighing?.actualSizePcs || null },
+        notes: res.booking.actualWeighing?.notes || '',
+        quality_pass: true,
+      }]).then(() => {}).catch(() => {});
     }
   }
   return res;
@@ -357,17 +584,20 @@ export function saveTransportQuote(providerUser, dealId, payload) {
   if (res.ok) {
     const client = getSupabaseClient();
     if (client) {
-      client.from('transport_quotes').insert([{
-        id: uid('tq'),
-        deal_id: dealId,
-        provider_id: providerUser?.id || 'u_transport_01',
-        provider_name: res.deal.transporterName,
-        quote_baht: res.deal.transportQuoteBaht,
-        recorded_temp_c: res.deal.recordedTempC,
-        transit_status: res.deal.status,
-        is_sample: false,
+      const dealUuid = ensureUuid(dealId, DEAL_LOCAL_TO_UUID);
+      client.from('shipping_quotes').insert([{
+        provider_id: ensureUuid(providerUser?.id || 'u_transport_01', PROVIDER_LOCAL_TO_UUID),
+        deal_id: dealUuid,
+        origin_location_id: LOCATION_CODE_TO_UUID[res.deal.originProvinceId] || LOCATION_CODE_TO_UUID.chachoengsao,
+        destination_location_id: LOCATION_CODE_TO_UUID[res.deal.destinationProvinceId] || LOCATION_CODE_TO_UUID.bangkok,
+        weight_kg: Number(res.deal.volumeKg || 0),
+        transport_cost: Number(res.deal.transportQuoteBaht || 0),
+        temperature_requirement: res.deal.recordedTempC != null ? `${res.deal.recordedTempC}°C` : '2-8°C',
+        is_estimate: false,
+        status: 'sent',
       }]).then(() => {}).catch(() => {});
-      client.from('rfqs_and_deals').upsert([mapDealToDb(res.deal)]).then(() => {}).catch(() => {});
+
+      client.from('deals').upsert([mapDealToDb(res.deal)]).then(() => {}).catch(() => {});
     }
   }
   return res;
