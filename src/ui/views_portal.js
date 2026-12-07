@@ -12,6 +12,7 @@ import {
   isLotVisibleToUser,
   computeKpiDashboard,
 } from '../core/workflow.js';
+import { calculateLandedCost } from '../core/landedCost.js';
 import { renderCalculatorView } from './views_calculator.js';
 
 export const ROLE_MENUS = {
@@ -391,6 +392,122 @@ function renderBuyerTab(state, user, tab, uiContext) {
   const myDeals = state.deals.filter((d) => d.buyerId === user.id);
 
   if (tab === 'marketplace') {
+    // หากผู้ซื้อคลิกเลือกดูสเปกและสั่งจองล็อตใดล็อตหนึ่ง -> แสดงหน้า Product Detail + Live Landed Cost Breakdown สไตล์ Big C / Food Project
+    if (uiContext.selectedLotId) {
+      const lot = state.lots.find((l) => l.id === uiContext.selectedLotId);
+      if (lot) {
+        const sp = getSpecies(lot.speciesId);
+        const provName = getProvinceName(state, lot.provinceId);
+        const avail = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
+        const draft = uiContext.orderDraft || {};
+        const volKg = Number(draft.volumeKg || Math.min(avail || lot.moqKg, Math.max(lot.moqKg, 300)));
+        const destProvId = draft.destinationProvinceId || user.provinceId || 'bangkok';
+        const transportMode = draft.transportMode || 'cold_truck';
+        const lc = calculateLandedCost(
+          {
+            weightKg: volKg,
+            farmPricePerKg: lot.farmPricePerKg,
+            originProvinceId: lot.provinceId,
+            destinationProvinceId: destProvId,
+            transportMode,
+            tempC: 3.5,
+          },
+          state
+        );
+
+        const breakdownRows = lc.breakdown
+          .map((row) => {
+            const valText = row.low === row.high ? `${row.low.toLocaleString()} บ.` : `${row.low.toLocaleString()}–${row.high.toLocaleString()} บ.`;
+            return `<div class="list-row" style="padding:7px 0;"><div><strong style="font-size:0.84rem;">${row.label}</strong><div class="text-xs text-muted">${row.note}</div></div><strong style="white-space:nowrap; font-size:0.85rem;">${valText}</strong></div>`;
+          })
+          .join('');
+
+        return `
+          <div style="margin-bottom:14px;">
+            <button type="button" class="btn btn--outline btn--sm" data-action="close-buyer-lot">
+              ${icon('chevron-left', 15)} <span>กลับไปหน้ารวมล็อตกุ้ง</span>
+            </button>
+          </div>
+
+          <div class="ecom-pdp-grid">
+            <div class="surface-card">
+              <div class="ecom-product-card__media" style="border-radius:var(--radius-md); overflow:hidden; margin-bottom:16px;">
+                <img src="${lot.shrimpImage || sp.image}" alt="${sp.nameTh}" class="ecom-product-card__img" />
+                <div class="ecom-product-card__badges">
+                  ${lot.farmerVerified ? `<span class="badge badge--green">${icon('shield-check', 12)} ฟาร์ม Verified</span>` : ''}
+                  <span class="badge badge--ocean">${lot.listingType === 'ready_stock' ? 'พร้อมส่งทันที' : `พร้อมจับ ${lot.harvestDateStart}`}</span>
+                </div>
+              </div>
+
+              <h1 class="page-title" style="font-size:1.3rem; margin-bottom:6px;">${sp.nameTh} คัดไซซ์ ${lot.sizeLabel} — ${lot.farmerName}</h1>
+              <div class="text-sm text-muted" style="margin-bottom:12px;">
+                ${icon('map-pin', 14)} จ.${provName} • ${lot.pondName} • คงเหลือ <strong>${avail.toLocaleString()} กก.</strong> (ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.)
+              </div>
+              <p class="text-sm" style="margin:0 0 18px; color:var(--ink-secondary);">${lot.notes || 'กุ้งสดคัดไซซ์มาตรฐานจากฟาร์มโดยตรง'}</p>
+
+              <form id="buyerPdpOrderForm" data-lot-id="${lot.id}">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="pdpOrderVol">จำนวนที่ต้องการสั่งจอง (กก.)</label>
+                    <input id="pdpOrderVol" class="form-control" type="number" min="${lot.moqKg}" max="${avail || lot.estimatedVolumeKg}" value="${volKg}" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="pdpDestProv">จังหวัดปลายทางผู้ซื้อ</label>
+                    <select id="pdpDestProv" class="form-control">
+                      ${state.provinces.map((p) => `<option value="${p.id}" ${p.id === destProvId ? 'selected' : ''}>${p.nameTh}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pdpTransportMode">รูปแบบการจัดการและขนส่ง</label>
+                  <select id="pdpTransportMode" class="form-control">
+                    <option value="cold_truck" ${transportMode === 'cold_truck' ? 'selected' : ''}>รถห้องเย็นพันธมิตร (คุมอุณหภูมิ 2–4°C)</option>
+                    <option value="chilled_parcel" ${transportMode === 'chilled_parcel' ? 'selected' : ''}>พัสดุแช่เย็น (Chilled Parcel)</option>
+                    <option value="farm_own" ${transportMode === 'farm_own' ? 'selected' : ''}>รถฟาร์มส่งเอง / นัดรับหน้าบ่อ</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pdpOrderNote">หมายเหตุถึงฟาร์ม (วันรับสินค้า / สเปกเพิ่มเติม)</label>
+                  <input id="pdpOrderNote" class="form-control" value="${draft.note || ''}" placeholder="เช่น ต้องการรับช่วงเช้ามืด แยกกล่องละ 30 กก." />
+                </div>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+                  <button type="submit" class="btn btn--coral" style="flex:1;">
+                    ${icon('send', 16)} <span>ยืนยันส่งคำสั่งซื้อ / ขอใบเสนอราคา</span>
+                  </button>
+                  <button type="button" class="btn btn--line" data-action="contact-line" data-lot-id="${lot.id}">
+                    ${icon('phone', 15)} <span>ติดต่อฟาร์ม LINE / โทร</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="surface-card">
+              <div class="landed-box">
+                <div class="text-xs" style="opacity:0.85;">ต้นทุนถึงมือผู้ซื้อโดยประมาณ (Landed Cost Breakdown)</div>
+                <div class="landed-box__value">${lc.landedCostLow.toFixed(2)} – ${lc.landedCostHigh.toFixed(2)} บ./กก.</div>
+                <div class="text-xs" style="opacity:0.9;">
+                  น้ำหนักส่งมอบสุทธิหลังหักสูญเสีย (${lc.lossLowPct}–${lc.lossHighPct}%): <strong>${lc.netDeliveredHighKg.toFixed(0)}–${lc.netDeliveredLowKg.toFixed(0)} กก.</strong>
+                </div>
+              </div>
+
+              ${
+                lc.freshness.isAlert
+                  ? `<div class="alert alert--${lc.freshness.level}">${icon('alert-triangle', 15)} <span>${lc.freshness.message}</span></div>`
+                  : `<div class="alert alert--success">${icon('check-circle', 15)} <span>ระยะเวลาขนส่งประมาณ ${lc.transitHours.toFixed(1)} ชม. อยู่ในเกณฑ์ความสดปลอดภัย (ไม่เกิน 6 ชม. / 2–8°C)</span></div>`
+              }
+
+              <h3 style="margin:0 0 8px; font-size:0.95rem;">รายละเอียดต้นทุนต่อรอบสั่งซื้อ (${volKg.toLocaleString()} กก.)</h3>
+              ${breakdownRows}
+              <div class="text-xs text-muted" style="margin-top:10px;">
+                * ไม่มีระบบตัดบัตรออนไลน์ เมื่อกดยืนยัน ระบบจะหักยอดจองและแจ้งเตือนฟาร์มแบบ Real-time ทันที
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
     const { speciesId = 'all', provinceId = 'all', search = '' } = uiContext.filters;
     const lots = state.lots.filter((l) => {
       if (speciesId !== 'all' && l.speciesId !== speciesId) return false;
@@ -402,8 +519,8 @@ function renderBuyerTab(state, user, tab, uiContext) {
     return `
       <div class="page-head">
         <div>
-          <h1 class="page-title">ตลาดล็อตกุ้ง (Marketplace)</h1>
-          <p class="page-sub">ค้นหาล็อตล่วงหน้าและกุ้งพร้อมส่ง เทียบราคาอ้างอิงกระทรวงพาณิชย์ และคำนวณต้นทุนถึงมือก่อนขอ RFQ</p>
+          <h1 class="page-title">เลือกซื้อล็อตกุ้ง (Marketplace)</h1>
+          <p class="page-sub">เลือกดูสเปกล็อตกุ้ง คำนวณต้นทุนถึงมือ และส่งคำสั่งซื้อตรงถึงฟาร์มได้ทันที</p>
         </div>
         <span class="badge ${isPro ? 'badge--coral' : 'badge--gray'}">
           ${isPro ? 'Buyer Pro (RFQ ไม่จำกัด • ล่วงหน้า 30 วัน)' : `Buyer Free (RFQ ${user.rfqUsedThisMonth}/${state.systemSettings.freeBuyerRfqQuotaPerMonth} • ล่วงหน้า 7 วัน)`}
@@ -433,40 +550,39 @@ function renderBuyerTab(state, user, tab, uiContext) {
         </div>
       </div>
 
-      <div class="grid-3">
+      <div class="ecom-product-grid">
         ${lots
           .map((lot) => {
             const sp = getSpecies(lot.speciesId);
             const ref = getReferencePriceForLot(state, lot);
             const vis = isLotVisibleToUser(state, lot, user);
             const avail = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
+            const provName = getProvinceName(state, lot.provinceId);
             return `
-              <article class="lot-card">
-                <div class="lot-card__img-wrap">
-                  <img src="${lot.shrimpImage || sp.image}" alt="${sp.nameTh}" class="lot-card__img" />
-                  <div class="lot-card__badges">
-                    <span class="badge ${lot.listingType === 'pre_harvest' ? 'badge--ocean' : 'badge--green'}">
-                      ${lot.listingType === 'pre_harvest' ? `ล่วงหน้า ${lot.daysUntilHarvest} วัน` : 'พร้อมส่ง'}
+              <article class="ecom-product-card">
+                <div class="ecom-product-card__media">
+                  <img src="${lot.shrimpImage || sp.image}" alt="${sp.nameTh}" class="ecom-product-card__img" />
+                  <div class="ecom-product-card__badges">
+                    ${lot.farmerVerified ? `<span class="badge badge--green">${icon('shield-check', 12)} ฟาร์ม Verified</span>` : ''}
+                    <span class="badge ${lot.listingType === 'ready_stock' ? 'badge--ocean' : 'badge--warning'}">
+                      ${lot.listingType === 'ready_stock' ? 'พร้อมส่ง' : `พร้อมจับใน ${lot.daysUntilHarvest} วัน`}
                     </span>
-                    ${lot.farmerVerified ? `<span class="badge badge--green">${icon('shield-check', 12)} Verified</span>` : ''}
-                    ${lot.isPromo ? '<span class="badge badge--coral">ล็อตโปรโมชัน</span>' : ''}
                   </div>
                 </div>
-                <div class="lot-card__body">
-                  <h3 class="lot-card__title">${sp.nameTh} • ${lot.sizeLabel}</h3>
-                  <div class="text-muted text-sm"><strong>${lot.farmerName}</strong> (${getProvinceName(state, lot.provinceId)})</div>
-                  <div class="lot-card__price-row">
-                    <div><div class="text-xs text-muted">ราคาหน้าฟาร์ม</div><div class="lot-card__price">${lot.farmPricePerKg} <span class="text-xs">บ./กก.</span></div></div>
-                    ${ref ? `<div style="text-align:right;"><div class="text-xs text-muted">ราคาอ้างอิง พณ.</div><strong class="text-sm text-ocean">${ref.refPricePerKg} บ./กก.</strong></div>` : ''}
+                <div class="ecom-product-card__body">
+                  <div class="ecom-product-card__spec-tag">${icon('map-pin', 12)} จ.${provName} • ${lot.pondName}</div>
+                  <h3 class="ecom-product-card__title">${sp.nameTh} คัดไซซ์ ${lot.sizeLabel} — ${lot.farmerName}</h3>
+                  <div class="ecom-product-card__stock">คงเหลือ <strong>${avail.toLocaleString()} กก.</strong> | ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.</div>
+                  <div class="ecom-product-card__price-block">
+                    <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
+                    ${ref ? `<div class="ecom-product-card__price-note">ราคาอ้างอิง พณ. ${ref.refPricePerKg.toLocaleString()} บ./กก.</div>` : ''}
                   </div>
-                  <div class="text-xs text-muted">คงเหลือ ${avail.toLocaleString()} กก. • MOQ ${lot.moqKg} กก. • จับ ${lot.harvestDateStart}</div>
                   ${
                     !vis.visible
                       ? `<div class="alert alert--warning" style="margin:6px 0 0; font-size:0.78rem;">${icon('lock', 14)} <span>${vis.lockedReason}</span></div>`
-                      : `<div class="lot-card__actions">
-                          <button class="btn btn--outline btn--sm" data-action="calc-lot" data-lot-id="${lot.id}">คำนวณต้นทุน</button>
-                          <button class="btn btn--coral btn--sm" data-action="open-rfq" data-lot-id="${lot.id}">ขอ RFQ</button>
-                          <button class="btn btn--line btn--sm" data-action="contact-line" data-lot-id="${lot.id}">${icon('phone', 14)} <span>LINE/โทร</span></button>
+                      : `<div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:auto;">
+                          <button type="button" class="btn btn--coral btn--sm" data-action="select-buyer-lot" data-lot-id="${lot.id}">ดูสเปก & สั่งจองล็อตนี้</button>
+                          <button type="button" class="btn btn--line btn--sm" data-action="contact-line" data-lot-id="${lot.id}" aria-label="ติดต่อ LINE/โทร">${icon('phone', 14)}</button>
                         </div>`
                   }
                 </div>

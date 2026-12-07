@@ -47,8 +47,10 @@ import { buildAssistantReply, renderChatbotWidget } from './chatbot.js';
 
 const uiState = {
   heroSlideIdx: 0,
-  publicFilters: { speciesId: 'all', provinceId: 'all', listingType: 'all', search: '' },
+  publicFilters: { speciesId: 'all', provinceId: 'all', sizeBand: 'all', listingType: 'all', verifiedOnly: false, search: '' },
   priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' },
+  selectedLotId: null,
+  orderDraft: {},
   chat: {
     open: false,
     messages: [
@@ -542,6 +544,22 @@ function bindEvents() {
     } else if (action === 'hero-slide-to') {
       uiState.heroSlideIdx = Number(actionEl.dataset.slide || 0);
       renderApp();
+    } else if (action === 'pub-cat') {
+      uiState.publicFilters.speciesId = actionEl.dataset.species || 'all';
+      renderApp();
+      const target = document.getElementById('pilot-lots');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (action === 'pub-reset-filters') {
+      uiState.publicFilters = { speciesId: 'all', provinceId: 'all', sizeBand: 'all', listingType: 'all', verifiedOnly: false, search: '' };
+      renderApp();
+    } else if (action === 'select-buyer-lot') {
+      uiState.selectedLotId = actionEl.dataset.lotId;
+      uiState.orderDraft = {};
+      renderApp();
+    } else if (action === 'close-buyer-lot') {
+      uiState.selectedLotId = null;
+      uiState.orderDraft = {};
+      renderApp();
     } else if (action === 'toggle-chat') {
       uiState.chat.open = !uiState.chat.open;
       renderApp();
@@ -669,15 +687,27 @@ function bindEvents() {
   });
 
   document.addEventListener('change', (e) => {
+    if (e.target.name === 'pubProvRadio') { uiState.publicFilters.provinceId = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterSpecies') { uiState.publicFilters.speciesId = e.target.value; renderApp(); }
+    if (e.target.id === 'pubFilterSizeBand') { uiState.publicFilters.sizeBand = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterProvince') { uiState.publicFilters.provinceId = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterType') { uiState.publicFilters.listingType = e.target.value; renderApp(); }
+    if (e.target.id === 'pubFilterVerified') { uiState.publicFilters.verifiedOnly = e.target.checked; renderApp(); }
     if (e.target.id === 'priceSpeciesSelect') { uiState.priceFilter.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'pricePeriodSelect') { uiState.priceFilter.period = e.target.value; renderApp(); }
     if (e.target.id === 'priceYearSelect') { uiState.priceFilter.year = e.target.value; renderApp(); }
     if (e.target.id === 'priceModeSelect') { uiState.priceFilter.mode = e.target.value; renderApp(); }
     if (e.target.id === 'filterSpecies') { uiState.filters.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'filterProvince') { uiState.filters.provinceId = e.target.value; renderApp(); }
+    if (e.target.closest('#buyerPdpOrderForm')) {
+      uiState.orderDraft = {
+        volumeKg: document.getElementById('pdpOrderVol')?.value,
+        destinationProvinceId: document.getElementById('pdpDestProv')?.value,
+        transportMode: document.getElementById('pdpTransportMode')?.value,
+        note: document.getElementById('pdpOrderNote')?.value,
+      };
+      renderApp();
+    }
     if (e.target.closest('#landedCostForm')) {
       syncCalculatorFromForm();
       renderApp();
@@ -749,6 +779,24 @@ function bindEvents() {
       } else {
         showAuthError(res.error);
       }
+    } else if (form.id === 'buyerPdpOrderForm') {
+      e.preventDefault();
+      const res = createRFQ(user, {
+        lotId: form.dataset.lotId,
+        volumeKg: document.getElementById('pdpOrderVol').value,
+        destinationProvinceId: document.getElementById('pdpDestProv').value,
+        transportMode: document.getElementById('pdpTransportMode').value,
+        note: document.getElementById('pdpOrderNote').value,
+      });
+      if (res.ok) {
+        uiState.selectedLotId = null;
+        uiState.orderDraft = {};
+        uiState.activeTab = 'deals';
+        showToast(`ส่งคำสั่งซื้อ (${res.deal.id}) หักสต็อกจองและแจ้งเตือนฟาร์มเรียบร้อยแล้ว`, 'success');
+      } else {
+        showToast(res.error, 'danger');
+      }
+      renderApp();
     } else if (form.id === 'rfqSubmitForm') {
       e.preventDefault();
       const res = createRFQ(user, {

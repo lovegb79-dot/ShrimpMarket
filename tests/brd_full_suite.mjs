@@ -53,8 +53,9 @@ test('1. Public Storefront Landing (3 Pilot Provinces Only, Multi-Year MOC Chart
   const state = getState();
   const html = renderLandingPage(state, { heroSlideIdx: 0, publicFilters: { speciesId: 'all', provinceId: 'all', listingType: 'all', search: '' }, priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' } });
   assert(html.includes('hero-motion-wrap'), 'Ken Burns Hero Motion Slider present');
+  assert(html.includes('ecom-filter-sidebar') && html.includes('ecom-product-grid'), 'Big C / Lotus storefront sidebar + product grid present');
   assert(html.includes('3 จังหวัดนำร่อง') && html.includes('ฉะเชิงเทรา') && html.includes('ชลบุรี') && html.includes('สมุทรสาคร'), '3 Pilot Provinces shown');
-  assert(html.includes('ดูรายละเอียด / สั่งซื้อ'), 'CTA button to login/order present');
+  assert(html.includes('ดูสเปก & สั่งจองล็อตนี้'), 'CTA button to view specs & order present');
   assert(!html.includes('landedCostForm'), 'Landed Cost Calculator must be HIDDEN before login');
   assert(!html.includes('portal-sidebar'), 'Internal sidebar must be HIDDEN before login');
   assert(html.includes('Admin Portal') && html.includes('#/admin-login'), 'Hidden Admin Portal footer link present');

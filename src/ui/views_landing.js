@@ -1,14 +1,14 @@
 /**
- * ShrimpMarket — หน้าตลาดกลางสาธารณะก่อนเข้าสู่ระบบ (Flagship Storefront Public Landing Page)
+ * ShrimpMarket — หน้าแรกตลาดกลางสไตล์ E-Commerce & B2B Marketplace (Bekampi + Food Project + Big C / Lotus's)
  *
- * ออกแบบตามมาตรฐาน Apple & Samsung Minimalist Storefront:
- * 1. Hero Section ภาพเคลื่อนไหว Smooth Ken Burns Motion แสดงฟาร์มกุ้งและบ่อเลี้ยงมาตรฐาน
- * 2. รายการล็อตกุ้งเฉพาะ 3 จังหวัดนำร่อง (ฉะเชิงเทรา, ชลบุรี, สมุทรสาคร) ครบทุกชนิดและไซซ์
- *    แสดงเฉพาะราคาหน้าฟาร์ม และปุ่ม "ดูรายละเอียด / สั่งซื้อ" (พาล็อกอินเพื่อคำนวณต้นทุนถึงมือและสั่งซื้อ)
- * 3. กราฟเส้น SVG และตารางเปรียบเทียบราคากลางย้อนหลัง (2024–2026) ค้าปลีก vs ค้าส่ง
- *    เลือกดูได้แบบ รายเดือน / รายไตรมาส / รายปี พร้อมอ้างอิงกรมการค้าภายใน กระทรวงพาณิชย์
- * 4. ซ่อนเครื่องคำนวณต้นทุนถึงมือ เมนูจัดการฟาร์ม ทีมคนงาน ขนส่ง และหลังบ้านทั้งหมดจนกว่าจะล็อกอิน
- * 5. ห้ามใช้ Emoji เด็ดขาด — ใช้ Vector SVG Icons เท่านั้น
+ * องค์ประกอบหลัก:
+ * 1. Top Navigation Bar: โลโก้ + ช่องค้นหาขนาดใหญ่ตรงกลาง + ปุ่มเข้าสู่ระบบ/สมัครสมาชิก + แถบหมวดหมู่กุ้ง
+ * 2. Hero Motion Showcase: แบนเนอร์ภาพเคลื่อนไหว Smooth Ken Burns สไตล์ Flagship Storefront
+ * 3. Storefront 2 คอลัมน์ (สไตล์ Big C / Lotus's):
+ *    - แถบตัวกรองด้านซ้าย (Filter Sidebar): จังหวัดนำร่อง 3 จังหวัด, ชนิดกุ้ง, ไซซ์ (ตัว/กก.), สถานะ, ฟาร์ม Verified
+ *    - การ์ดล็อตกุ้งด้านขวา (3 คอลัมน์): รูป 4:3, ป้าย Verified & พร้อมจับ/พร้อมส่ง, ชื่อสเปกชัด, ราคาหน้าฟาร์ม, ปุ่ม "ดูสเปก & สั่งจองล็อตนี้"
+ * 4. โซนแนวโน้มราคาตลาดย้อนหลัง (2024–2026 ค้าปลีก vs ค้าส่ง) จากกรมการค้าภายใน (mex.moc.go.th)
+ * 5. ห้ามใช้ Emoji เด็ดขาด และซ่อนเครื่องมือภายใน/Admin Portal ไว้จนกว่าจะเข้าสู่ระบบ
  */
 
 import { icon } from './icons.js';
@@ -19,24 +19,33 @@ import { MOC_SOURCES, queryHistoricalPrices } from '../data/mocPrices.js';
 
 export const PILOT_PROVINCE_IDS = Object.freeze(['chachoengsao', 'chonburi', 'samut_sakhon']);
 
+export const SIZE_FILTER_OPTIONS = Object.freeze([
+  { id: 'all', label: 'ทุกขนาดไซซ์' },
+  { id: '30', label: 'ไซซ์ใหญ่ (30 ตัว/กก.)', min: 25, max: 35 },
+  { id: '40', label: 'ไซซ์กลาง-ใหญ่ (38–45 ตัว/กก.)', min: 36, max: 45 },
+  { id: '50', label: 'ไซซ์มาตรฐาน (45–55 ตัว/กก.)', min: 45, max: 58 },
+  { id: '60_70', label: 'ไซซ์เล็ก (60–70 ตัว/กก.)', min: 59, max: 85 },
+  { id: '15_25', label: 'กุ้งแม่น้ำ / กุลาดำ (12–25 ตัว/กก.)', min: 10, max: 25 },
+]);
+
 export const HERO_MOTION_SLIDES = Object.freeze([
   {
     image: 'assets/hero-shrimp-pond.png',
-    eyebrow: 'ตลาดกลางซื้อขายกุ้งสดจากฟาร์มโดยตรง',
-    title: 'กุ้งสดตรงจากบ่อ 3 จังหวัดนำร่อง วางแผนจับและสั่งซื้อได้อย่างมั่นใจ',
-    subtitle: 'คัดสรรล็อตกุ้งขาว กุ้งก้ามกราม กุ้งกุลาดำ และกุ้งมังกร จากฟาร์มตรวจสอบมาตรฐานในฉะเชิงเทรา ชลบุรี และสมุทรสาคร',
+    eyebrow: 'B2B Seafood & Aquaculture Marketplace',
+    title: 'สั่งจองกุ้งสดตรงจากฟาร์ม 3 จังหวัดนำร่อง สเปกไซซ์ชัดเจน ราคาหน้าบ่อโปร่งใส',
+    subtitle: 'เชื่อมต่อร้านอาหาร โรงแรม และผู้ค้าส่งตรงถึงฟาร์มมาตรฐานในฉะเชิงเทรา ชลบุรี และสมุทรสาคร ไม่มีคนกลางบวกราคา',
   },
   {
     image: 'assets/hero-sea-farm.png',
-    eyebrow: 'ข้อมูลราคากลางโปร่งใสย้อนหลังหลายปี',
-    title: 'เทียบราคาหน้าฟาร์มกับราคากลางกรมการค้าภายในก่อนตัดสินใจ',
-    subtitle: 'ดูแนวโน้มราคาค้าส่งและค้าปลีกย้อนหลังรายเดือน รายไตรมาส และรายปี เพื่อวางแผนต้นทุนอย่างแม่นยำ',
+    eyebrow: 'เทียบราคากลางกรมการค้าภายในย้อนหลังหลายปี',
+    title: 'เช็กแนวโน้มราคาค้าส่ง-ค้าปลีก ก่อนตัดสินใจสั่งจองล็อตกุ้งล่วงหน้า',
+    subtitle: 'วิเคราะห์ราคาตลาดอ้างอิงรายเดือน รายไตรมาส และรายปี ครบทุกชนิดกุ้งและขนาดไซซ์',
   },
   {
     image: 'assets/hero-shrimp-harvest.png',
-    eyebrow: 'คุมความสดด้วยระบบห้องเย็นมาตรฐาน',
-    title: 'เชื่อมฟาร์ม ทีมจับ และรถห้องเย็น ครบจบในระบบเดียวหลังเข้าสู่ระบบ',
-    subtitle: 'เข้าสู่ระบบเพื่อคำนวณต้นทุนถึงมือ สั่งซื้อล็อตกุ้ง และติดตามสถานะตั้งแต่บ่อเลี้ยงจนถึงปลายทาง',
+    eyebrow: 'วางแผนจับ คัดไซซ์ และขนส่งห้องเย็นในระบบเดียว',
+    title: 'คุมความสด 2–8°C ตั้งแต่หน้าบ่อจนถึงครัวของคุณ',
+    subtitle: 'เข้าสู่ระบบเพื่อคำนวณต้นทุนถึงมือสุทธิ (Landed Cost) และติดตามสถานะคำสั่งซื้อแบบ Real-time',
   },
 ]);
 
@@ -56,7 +65,7 @@ function renderHistoricalPriceSvgChart(chartData, priceMode = 'wholesale') {
   const minY = Math.max(0, Math.floor((Math.min(...allVals) - 12) / 10) * 10);
   const maxY = Math.ceil((Math.max(...allVals) + 12) / 10) * 10;
   const W = 780;
-  const H = 270;
+  const H = 265;
   const padL = 56;
   const padR = 24;
   const padT = 20;
@@ -123,28 +132,35 @@ function renderHistoricalPriceSvgChart(chartData, priceMode = 'wholesale') {
 }
 
 /**
- * เรนเดอร์หน้าตลาดกลางสาธารณะก่อนเข้าสู่ระบบ
+ * เรนเดอร์หน้าตลาดกลางสาธารณะสไตล์ Bekampi + Food Project + Big C / Lotus's
  */
 export function renderLandingPage(state, uiState = {}) {
   const slideIdx = ((Number(uiState.heroSlideIdx || 0) % HERO_MOTION_SLIDES.length) + HERO_MOTION_SLIDES.length) % HERO_MOTION_SLIDES.length;
-  const filters = uiState.publicFilters || { speciesId: 'all', provinceId: 'all', listingType: 'all', search: '' };
+  const filters = uiState.publicFilters || {
+    speciesId: 'all',
+    provinceId: 'all',
+    sizeBand: 'all',
+    listingType: 'all',
+    verifiedOnly: false,
+    search: '',
+  };
   const priceFilter = uiState.priceFilter || { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' };
 
-  // 1. Hero Motion Slider (Smooth Ken Burns)
+  // 1. Hero Motion Showcase
   const slidesHtml = HERO_MOTION_SLIDES.map(
     (s, i) => `
       <div class="hero-motion-slide ${i === slideIdx ? 'is-active' : ''}">
-        <div class="hero-motion-bg" style="background-image: linear-gradient(120deg, rgba(15, 23, 42, 0.84) 0%, rgba(15, 76, 129, 0.62) 58%, rgba(15, 23, 42, 0.72) 100%), url('${s.image}');"></div>
+        <div class="hero-motion-bg" style="background-image: linear-gradient(120deg, rgba(15, 23, 42, 0.85) 0%, rgba(15, 76, 129, 0.64) 56%, rgba(15, 23, 42, 0.74) 100%), url('${s.image}');"></div>
         <div class="hero-motion-content">
           <div class="hero-eyebrow">${icon('waves', 14)} <span>${s.eyebrow}</span></div>
           <h1 class="hero-slide__title">${s.title}</h1>
           <p class="hero-slide__desc">${s.subtitle}</p>
           <div class="hero-slide__actions">
             <a href="#pilot-lots" class="btn btn--coral btn--lg">
-              <span>เลือกล็อตกุ้ง 3 จังหวัดนำร่อง</span> ${icon('arrow-right', 17)}
+              <span>เลือกดูล็อตกุ้งจากฟาร์ม</span> ${icon('arrow-right', 17)}
             </a>
             <button type="button" class="btn btn--glass btn--lg" data-action="open-auth" data-auth-tab="login">
-              ${icon('log-in', 17)} <span>เข้าสู่ระบบ / สั่งซื้อ</span>
+              ${icon('log-in', 17)} <span>เข้าสู่ระบบ / สั่งจอง</span>
             </button>
           </div>
         </div>
@@ -156,7 +172,8 @@ export function renderLandingPage(state, uiState = {}) {
       `<button type="button" class="slider-dot ${i === slideIdx ? 'is-active' : ''}" data-action="hero-slide-to" data-slide="${i}" aria-label="ภาพที่ ${i + 1}"></button>`
   ).join('');
 
-  // 2. รายการล็อตกุ้งเฉพาะ 3 จังหวัดนำร่องเท่านั้น (ฉะเชิงเทรา, ชลบุรี, สมุทรสาคร)
+  // 2. กรองล็อตกุ้งเฉพาะ 3 จังหวัดนำร่อง (ฉะเชิงเทรา, ชลบุรี, สมุทรสาคร)
+  const selectedSizeBand = SIZE_FILTER_OPTIONS.find((s) => s.id === filters.sizeBand);
   const pilotLots = getLots({
     speciesId: filters.speciesId || 'all',
     provinceId: filters.provinceId || 'all',
@@ -164,65 +181,146 @@ export function renderLandingPage(state, uiState = {}) {
   }).filter((lot) => {
     if (!PILOT_PROVINCE_IDS.includes(lot.provinceId)) return false;
     if (filters.listingType && filters.listingType !== 'all' && lot.listingType !== filters.listingType) return false;
+    if (filters.verifiedOnly && !lot.farmerVerified) return false;
+    if (selectedSizeBand && selectedSizeBand.id !== 'all') {
+      const mid = (Number(lot.sizeMinPcs || 0) + Number(lot.sizeMaxPcs || 0)) / 2;
+      if (mid < selectedSizeBand.min || mid > selectedSizeBand.max) return false;
+    }
     return true;
   });
 
-  const pilotProvinceOptions = state.provinces
-    .filter((p) => PILOT_PROVINCE_IDS.includes(p.id))
-    .map((p) => `<option value="${p.id}" ${filters.provinceId === p.id ? 'selected' : ''}>จังหวัด${p.nameTh}</option>`)
-    .join('');
+  // แถบหมวดหมู่ด้านบน (Top Category Strip)
+  const categoryBarHtml = `
+    <div class="ecom-cat-bar">
+      <div class="public-container ecom-cat-bar__inner">
+        <button type="button" class="ecom-cat-pill ${filters.speciesId === 'all' ? 'is-active' : ''}" data-action="pub-cat" data-species="all">
+          ${icon('store', 14)} <span>ล็อตกุ้งทั้งหมด</span>
+        </button>
+        <button type="button" class="ecom-cat-pill ${filters.speciesId === 'whiteleg' ? 'is-active' : ''}" data-action="pub-cat" data-species="whiteleg">
+          <span>กุ้งขาวแวนนาไม</span>
+        </button>
+        <button type="button" class="ecom-cat-pill ${filters.speciesId === 'river_prawn' ? 'is-active' : ''}" data-action="pub-cat" data-species="river_prawn">
+          <span>กุ้งก้ามกราม</span>
+        </button>
+        <button type="button" class="ecom-cat-pill ${filters.speciesId === 'black_tiger' ? 'is-active' : ''}" data-action="pub-cat" data-species="black_tiger">
+          <span>กุ้งกุลาดำ</span>
+        </button>
+        <button type="button" class="ecom-cat-pill ${filters.speciesId === 'lobster' ? 'is-active' : ''}" data-action="pub-cat" data-species="lobster">
+          <span>กุ้งมังกร / ล็อบสเตอร์</span>
+        </button>
+        <a href="#price-trends" class="ecom-cat-pill ecom-cat-pill--accent">
+          ${icon('trending-up', 14)} <span>ราคากลาง & แนวโน้มย้อนหลัง</span>
+        </a>
+      </div>
+    </div>
+  `;
 
-  const speciesOptions = SHRIMP_SPECIES.map(
-    (sp) => `<option value="${sp.id}" ${filters.speciesId === sp.id ? 'selected' : ''}>${sp.nameTh}</option>`
-  ).join('');
+  // แถบตัวกรองด้านซ้าย (Filter Sidebar สไตล์ Big C / Lotus's)
+  const pilotProvinces = state.provinces.filter((p) => PILOT_PROVINCE_IDS.includes(p.id));
+  const filterSidebarHtml = `
+    <aside class="ecom-filter-sidebar" aria-label="ตัวกรองสินค้า">
+      <div class="ecom-filter-card">
+        <div class="ecom-filter-head">
+          <strong style="display:flex; align-items:center; gap:6px;">${icon('search', 15)} ตัวกรองล็อตกุ้ง</strong>
+          <button type="button" class="btn-link-reset" data-action="pub-reset-filters">ล้างค่า</button>
+        </div>
 
-  const lotCardsHtml = pilotLots
+        <div class="ecom-filter-group">
+          <div class="ecom-filter-label">จังหวัดฟาร์ม (3 จังหวัดนำร่อง)</div>
+          <div class="ecom-radio-list">
+            <label class="ecom-radio-item">
+              <input type="radio" name="pubProvRadio" value="all" ${filters.provinceId === 'all' ? 'checked' : ''} />
+              <span>ทุกจังหวัดนำร่อง</span>
+            </label>
+            ${pilotProvinces
+              .map(
+                (p) => `
+              <label class="ecom-radio-item">
+                <input type="radio" name="pubProvRadio" value="${p.id}" ${filters.provinceId === p.id ? 'checked' : ''} />
+                <span>จ.${p.nameTh}</span>
+              </label>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="ecom-filter-group">
+          <div class="ecom-filter-label">ชนิดกุ้ง</div>
+          <select id="pubFilterSpecies" class="input">
+            <option value="all">ทุกชนิดกุ้ง (4 ชนิด)</option>
+            ${SHRIMP_SPECIES.map((sp) => `<option value="${sp.id}" ${filters.speciesId === sp.id ? 'selected' : ''}>${sp.nameTh}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="ecom-filter-group">
+          <div class="ecom-filter-label">ขนาดไซซ์ (ตัว/กก.)</div>
+          <select id="pubFilterSizeBand" class="input">
+            ${SIZE_FILTER_OPTIONS.map((sz) => `<option value="${sz.id}" ${filters.sizeBand === sz.id ? 'selected' : ''}>${sz.label}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="ecom-filter-group">
+          <div class="ecom-filter-label">สถานะล็อต</div>
+          <select id="pubFilterType" class="input">
+            <option value="all" ${filters.listingType === 'all' ? 'selected' : ''}>พร้อมส่ง & จองล่วงหน้า</option>
+            <option value="ready_stock" ${filters.listingType === 'ready_stock' ? 'selected' : ''}>พร้อมส่งทันที</option>
+            <option value="pre_harvest" ${filters.listingType === 'pre_harvest' ? 'selected' : ''}>จองล่วงหน้าก่อนจับ</option>
+          </select>
+        </div>
+
+        <div class="ecom-filter-group" style="border-bottom:none; padding-bottom:0; margin-bottom:0;">
+          <label class="ecom-check-item">
+            <input type="checkbox" id="pubFilterVerified" ${filters.verifiedOnly ? 'checked' : ''} />
+            <span>เฉพาะฟาร์มยืนยันตัวตน (Verified)</span>
+          </label>
+        </div>
+      </div>
+    </aside>
+  `;
+
+  // การ์ดสินค้าด้านขวา (3 คอลัมน์ สไตล์ Food Project + Big C / Lotus's)
+  const productCardsHtml = pilotLots
     .map((lot) => {
       const sp = getSpecies(lot.speciesId);
       const provName = getProvinceName(state, lot.provinceId);
       const availKg = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
+      const harvestBadge =
+        lot.listingType === 'ready_stock'
+          ? 'พร้อมส่งทันที'
+          : lot.daysUntilHarvest > 0
+          ? `พร้อมจับใน ${lot.daysUntilHarvest} วัน`
+          : 'เปิดจองรอบจับล่วงหน้า';
+
       return `
-        <article class="lot-card">
-          <div class="lot-card__img-wrap">
-            <img src="${lot.shrimpImage || sp.image}" alt="${sp.nameTh}" class="lot-card__img" />
-            <div class="lot-card__badges">
-              <span class="badge ${lot.listingType === 'pre_harvest' ? 'badge--ocean' : 'badge--green'}">
-                ${lot.listingType === 'pre_harvest' ? 'ล่วงหน้าก่อนจับ' : 'พร้อมส่งทันที'}
-              </span>
-              ${lot.farmerVerified ? `<span class="badge badge--green">${icon('shield-check', 12)} ฟาร์มยืนยันตัวตน</span>` : ''}
+        <article class="ecom-product-card">
+          <div class="ecom-product-card__media">
+            <img src="${lot.shrimpImage || sp.image}" alt="${sp.nameTh} ${lot.sizeLabel}" class="ecom-product-card__img" />
+            <div class="ecom-product-card__badges">
+              ${lot.farmerVerified ? `<span class="badge badge--green">${icon('shield-check', 12)} ฟาร์ม Verified</span>` : ''}
+              <span class="badge ${lot.listingType === 'ready_stock' ? 'badge--ocean' : 'badge--warning'}">${harvestBadge}</span>
             </div>
           </div>
-          <div class="lot-card__body">
-            <h3 class="lot-card__title">${sp.nameTh} • ไซซ์ ${lot.sizeLabel}</h3>
-            <div class="text-sm text-muted" style="display:flex; align-items:center; gap:5px;">
-              ${icon('map-pin', 14)} <span>จังหวัด${provName} • ${lot.farmerName}</span>
+
+          <div class="ecom-product-card__body">
+            <div class="ecom-product-card__spec-tag">${icon('map-pin', 12)} จ.${provName} • ${lot.pondName}</div>
+            <h3 class="ecom-product-card__title">${sp.nameTh} คัดไซซ์ ${lot.sizeLabel} — ${lot.farmerName} จ.${provName}</h3>
+            <div class="ecom-product-card__stock">
+              คงเหลือ <strong>${availKg.toLocaleString()} กก.</strong> | ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.
             </div>
-            <div class="text-xs text-muted" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
-              <span>${icon('calendar', 12)} ช่วงจับ ${lot.harvestDateStart} – ${lot.harvestDateEnd}</span>
-              <span>คงเหลือ <strong style="color:var(--ink-primary);">${availKg.toLocaleString()} กก.</strong></span>
+            <div class="ecom-product-card__price-block">
+              <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
+              <div class="ecom-product-card__price-note">ราคาหน้าฟาร์ม — ล็อกอินเพื่อคำนวณต้นทุนถึงมือและสั่งจอง</div>
             </div>
-            <div class="lot-card__price-row">
-              <div>
-                <div class="text-xs text-muted">ราคาหน้าฟาร์ม</div>
-                <div class="lot-card__price">${lot.farmPricePerKg.toLocaleString()} <span class="text-xs">บาท/กก.</span></div>
-              </div>
-              <div style="text-align:right;">
-                <div class="text-xs text-muted">ขั้นต่ำ (MOQ)</div>
-                <strong class="text-sm text-ocean">${lot.moqKg.toLocaleString()} กก.</strong>
-              </div>
-            </div>
-            <div class="lot-card__actions">
-              <button type="button" class="btn btn--coral btn--block btn--sm" data-action="open-auth" data-auth-tab="login">
-                ${icon('arrow-right', 15)} <span>ดูรายละเอียด / สั่งซื้อ</span>
-              </button>
-            </div>
+            <button type="button" class="btn btn--coral btn--block ecom-product-card__cta" data-action="open-auth" data-auth-tab="login">
+              ${icon('file-text', 15)} <span>ดูสเปก & สั่งจองล็อตนี้</span>
+            </button>
           </div>
         </article>
       `;
     })
     .join('');
 
-  // 3. กราฟและตารางแนวโน้มราคาตลาดย้อนหลัง (2024–2026 ค้าปลีก vs ค้าส่ง)
+  // 3. โซนแนวโน้มราคาตลาดย้อนหลัง (2024–2026 ค้าปลีก vs ค้าส่ง)
   const chartData = queryHistoricalPrices({
     speciesId: priceFilter.speciesId,
     period: priceFilter.period,
@@ -247,20 +345,26 @@ export function renderLandingPage(state, uiState = {}) {
 
   return `
     <div class="public-shell">
-      <header class="public-header">
-        <div class="public-header__inner">
+      <header class="public-header ecom-header">
+        <div class="public-header__inner ecom-header__top">
           <a href="#top" class="brand-mark">
             <img src="assets/logo.svg" alt="ShrimpMarket" class="brand-mark__img" />
             <div>
               <div class="brand-mark__name">ShrimpMarket</div>
-              <div class="brand-mark__tag">ตลาดกลางซื้อขายกุ้งสดจากฟาร์ม</div>
+              <div class="brand-mark__tag">B2B ตลาดกลางกุ้งสดจากฟาร์ม</div>
             </div>
           </a>
 
-          <nav class="public-nav-tabs" aria-label="เมนูหลัก">
-            <a href="#pilot-lots" class="pub-nav-btn is-active">${icon('store', 15)} <span>ล็อตกุ้ง 3 จังหวัดนำร่อง</span></a>
-            <a href="#price-trends" class="pub-nav-btn">${icon('trending-up', 15)} <span>แนวโน้มราคาย้อนหลัง</span></a>
-          </nav>
+          <div class="ecom-search-box" role="search">
+            <span class="ecom-search-icon">${icon('search', 17)}</span>
+            <input
+              id="pubFilterSearch"
+              class="ecom-search-input"
+              type="search"
+              placeholder="ค้นหากุ้งขาว, กุ้งก้ามกราม, ไซซ์ตัว/กก. หรือจังหวัดฟาร์ม..."
+              value="${filters.search || ''}"
+            />
+          </div>
 
           <div class="public-header__actions">
             <button type="button" class="btn btn--outline btn--sm" data-action="open-auth" data-auth-tab="login">
@@ -271,60 +375,52 @@ export function renderLandingPage(state, uiState = {}) {
             </button>
           </div>
         </div>
+        ${categoryBarHtml}
       </header>
 
       <main class="public-main" id="top">
         <div class="public-container">
-          <!-- HERO MOTION SECTION -->
-          <section class="hero-motion-wrap" aria-label="ภาพรวมตลาดกลางกุ้งสด">
+          <!-- HERO MOTION SHOWCASE -->
+          <section class="hero-motion-wrap" aria-label="แบนเนอร์ตลาดกลางกุ้งสด">
             ${slidesHtml}
             <div class="hero-motion-dots">${dotsHtml}</div>
           </section>
 
-          <!-- SECTION 1: 3 PILOT PROVINCES MARKETPLACE -->
+          <!-- STOREFRONT GRID: LEFT FILTER SIDEBAR + RIGHT 3-COLUMN PRODUCT CARDS -->
           <section id="pilot-lots" style="margin-top:32px;">
             <div class="section-head">
               <div>
-                <h2 class="section-title">ล็อตกุ้งสดจาก 3 จังหวัดนำร่อง (${pilotLots.length} ล็อต)</h2>
-                <p class="section-sub">ฉะเชิงเทรา • ชลบุรี • สมุทรสาคร — เข้าสู่ระบบเพื่อคำนวณต้นทุนถึงมือและส่งคำสั่งซื้อตรงถึงฟาร์ม</p>
+                <h2 class="section-title">ล็อตกุ้งสดจาก 3 จังหวัดนำร่อง (${pilotLots.length} รายการ)</h2>
+                <p class="section-sub">ฉะเชิงเทรา • ชลบุรี • สมุทรสาคร — สเปกไซซ์มาตรฐานสำหรับร้านอาหาร โรงแรม และผู้ค้าส่ง</p>
               </div>
-              <span class="badge badge--ocean">${icon('shield-check', 13)} ราคาหน้าฟาร์มโปร่งใส</span>
+              <span class="badge badge--ocean">${icon('shield-check', 13)} ไม่มีตะกร้าตัดเงิน • ขอใบเสนอราคาตรงถึงฟาร์ม</span>
             </div>
 
-            <div class="card" style="margin-bottom:18px;">
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
-                <input id="pubFilterSearch" class="input" type="search" placeholder="ค้นหาฟาร์ม ไซซ์ (30, 40, 50, 60, 70)..." value="${filters.search || ''}" />
-                <select id="pubFilterProvince" class="input">
-                  <option value="all">ทุกจังหวัดนำร่อง (3 จังหวัด)</option>
-                  ${pilotProvinceOptions}
-                </select>
-                <select id="pubFilterSpecies" class="input">
-                  <option value="all">ทุกชนิดกุ้ง (4 ชนิด)</option>
-                  ${speciesOptions}
-                </select>
-                <select id="pubFilterType" class="input">
-                  <option value="all" ${filters.listingType === 'all' ? 'selected' : ''}>ทั้งล่วงหน้า & พร้อมส่ง</option>
-                  <option value="pre_harvest" ${filters.listingType === 'pre_harvest' ? 'selected' : ''}>ล่วงหน้าก่อนจับ</option>
-                  <option value="ready_stock" ${filters.listingType === 'ready_stock' ? 'selected' : ''}>พร้อมส่งทันที</option>
-                </select>
+            <div class="ecom-store-layout">
+              ${filterSidebarHtml}
+              <div class="ecom-store-main">
+                ${
+                  pilotLots.length
+                    ? `<div class="ecom-product-grid">${productCardsHtml}</div>`
+                    : `<div class="card text-center" style="padding:44px;">
+                        <p class="text-muted" style="margin:0 0 12px;">ไม่พบล็อตกุ้งที่ตรงกับตัวกรองที่เลือก</p>
+                        <button type="button" class="btn btn--outline btn--sm" data-action="pub-reset-filters">แสดงล็อตกุ้งทั้งหมด</button>
+                      </div>`
+                }
               </div>
             </div>
-
-            ${pilotLots.length
-              ? `<div class="lot-grid">${lotCardsHtml}</div>`
-              : `<div class="card text-center" style="padding:36px;"><p class="text-muted">ไม่พบล็อตกุ้งใน 3 จังหวัดนำร่องตามตัวกรองที่เลือก</p></div>`}
           </section>
 
-          <!-- SECTION 2: MULTI-YEAR HISTORICAL PRICE TRENDS (RETAIL VS WHOLESALE MOC) -->
-          <section id="price-trends" style="margin-top:42px;">
+          <!-- HISTORICAL PRICE TRENDS (RETAIL VS WHOLESALE MOC) -->
+          <section id="price-trends" style="margin-top:44px;">
             <div class="section-head">
               <div>
-                <h2 class="section-title">แนวโน้มราคาตลาดย้อนหลัง (ค้าปลีก vs ค้าส่ง)</h2>
-                <p class="section-sub">ไล่ดูราคาย้อนหลังได้แบบรายเดือน รายไตรมาส และรายปี (2024–2026) แยกตามชนิดและไซซ์กุ้ง</p>
+                <h2 class="section-title">แนวโน้มราคาตลาดอ้างอิงย้อนหลัง (ค้าปลีก vs ค้าส่ง)</h2>
+                <p class="section-sub">ข้อมูลย้อนหลังรายเดือน รายไตรมาส และรายปี (2024–2026) แยกตามชนิดและไซซ์กุ้ง</p>
               </div>
             </div>
 
-            <div class="card" style="margin-bottom:18px;">
+            <div class="card">
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:18px;">
                 <div>
                   <label class="form-label" for="priceSpeciesSelect">ชนิดกุ้ง</label>
@@ -388,7 +484,7 @@ export function renderLandingPage(state, uiState = {}) {
       <footer class="public-footer">
         <div class="public-container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <div class="text-xs text-muted">
-            © 2026 ShrimpMarket • ตลาดกลางวางแผนซื้อขายกุ้งสดจากฟาร์ม (ไม่มีตะกร้าสินค้าและการตัดบัตรออนไลน์)
+            © 2026 ShrimpMarket • แพลตฟอร์มตลาดกลางวางแผนซื้อขายกุ้งสด B2B/B2C (ไม่มีตะกร้าสินค้าและการตัดบัตรออนไลน์)
           </div>
           <div>
             <a href="#/admin-login" class="text-xs text-muted" style="text-decoration:none; opacity:0.65;" data-action="open-admin-login">
