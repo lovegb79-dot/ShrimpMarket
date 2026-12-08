@@ -23,6 +23,7 @@ import {
   recordHarvestActualWeighing,
   submitTransportQuote,
   submitDealThreePartReview,
+  payAndActivateBuyerPro,
   approveFarmVerification,
   setBuyerProTier,
   updateReferencePrice,
@@ -384,17 +385,30 @@ export async function syncFromSupabase() {
     const state = getState();
     let updated = false;
 
+    // ผสานข้อมูลจริง (is_sample = false) จาก Supabase เข้ากับแคตตาล็อกตัวอย่าง เพื่อไม่ให้ลบสินค้าตัวอย่าง 14 รายการ
     if (!productsRes.error && Array.isArray(productsRes.data) && productsRes.data.length > 0) {
-      state.lots = productsRes.data.map(mapProductFromDb);
-      updated = true;
+      const realRemoteLots = productsRes.data.filter((r) => !r.is_sample).map(mapProductFromDb);
+      if (realRemoteLots.length > 0) {
+        const localSample = state.lots.filter((l) => l.is_sample);
+        state.lots = [...realRemoteLots, ...localSample];
+        updated = true;
+      }
     }
     if (!dealsRes.error && Array.isArray(dealsRes.data) && dealsRes.data.length > 0) {
-      state.deals = dealsRes.data.map(mapDealFromDb);
-      updated = true;
+      const realRemoteDeals = dealsRes.data.filter((r) => !r.is_sample).map(mapDealFromDb);
+      if (realRemoteDeals.length > 0) {
+        const localSample = state.deals.filter((d) => d.is_sample);
+        state.deals = [...realRemoteDeals, ...localSample];
+        updated = true;
+      }
     }
     if (!bookingsRes.error && Array.isArray(bookingsRes.data) && bookingsRes.data.length > 0) {
-      state.crewBookings = bookingsRes.data.map(mapCrewBookingFromDb);
-      updated = true;
+      const realRemoteBookings = bookingsRes.data.filter((r) => !r.is_sample).map(mapCrewBookingFromDb);
+      if (realRemoteBookings.length > 0) {
+        const localSample = state.crewBookings.filter((b) => b.is_sample);
+        state.crewBookings = [...realRemoteBookings, ...localSample];
+        updated = true;
+      }
     }
 
     if (updated) saveState(state);
@@ -542,6 +556,19 @@ export function updateDealStatus(actorUser, dealId, nextStatus, details = {}) {
           changed_by: ensureUuid(actorUser?.id || 'u_admin_01', USER_LOCAL_TO_UUID),
           reason: details.note || '',
         }]).then(() => {}).catch(() => {});
+
+        // แจ้งเตือนกลับไปยังผู้ซื้อใน Supabase notifications เมื่อฟาร์มยืนยันรับออเดอร์หรืออัปเดตสถานะ
+        if (['Quoted', 'Confirmed', 'Harvest_In_Progress', 'Packing_Ready', 'In_Transit', 'Delivered'].includes(nextStatus)) {
+          const buyerUuid = ensureUuid(res.deal.buyerId || 'u_buyer_pro', USER_LOCAL_TO_UUID);
+          client.from('notifications').insert([{
+            user_id: buyerUuid,
+            type: `deal_${nextStatus.toLowerCase()}`,
+            title: nextStatus === 'Confirmed' ? 'ฟาร์มยืนยันรับออเดอร์แล้ว' : `อัปเดตสถานะออเดอร์ ${res.deal.id}`,
+            body: `ฟาร์ม ${res.deal.farmerName} อัปเดตคำสั่งซื้อ ${res.deal.id} เป็นสถานะ ${nextStatus}`,
+            link_path: '#deals',
+            channel: 'in_app',
+          }]).then(() => {}).catch(() => {});
+        }
       }).catch(() => {});
 
       const lot = getState().lots.find((l) => l.id === res.deal.lotId);
@@ -790,6 +817,29 @@ export function saveSystemSettings(superAdminUser, payload) {
       }));
       client.from('system_settings').upsert(entries).then(() => {}).catch(() => {});
       logAdminEventToSupabase(superAdminUser?.id, 'UPDATE_SYSTEM_SETTINGS', 'system_settings', JSON.stringify(payload));
+    }
+  }
+  return res;
+}
+
+/**
+ * ชำระเงินและเปิดสิทธิ์สมาชิก Buyer Pro ผ่านระบบทันที พร้อมบันทึกลง Supabase
+ */
+export function payBuyerProInDb(buyerUser, payload) {
+  const res = payAndActivateBuyerPro(buyerUser, payload);
+  if (res.ok && res.receipt) {
+    const client = getSupabaseClient();
+    if (client) {
+      const userUuid = ensureUuid(buyerUser?.id || 'u_buyer_free', USER_LOCAL_TO_UUID);
+      client.from('notifications').insert([{
+        user_id: userUuid,
+        type: 'pro_activated',
+        title: 'เปิดสิทธิ์สมาชิก Buyer Pro สำเร็จ',
+        body: `ชำระเงิน ${res.receipt.amount} บาท (${res.receipt.method}) เลขที่อ้างอิง ${res.receipt.referenceNo}`,
+        link_path: '#pro_upgrade',
+        channel: 'in_app',
+      }]).then(() => {}).catch(() => {});
+      logAdminEventToSupabase(buyerUser?.id, 'PRO_SELF_PAYMENT', 'payments_records', `amount=${res.receipt.amount} ref=${res.receipt.referenceNo}`);
     }
   }
   return res;

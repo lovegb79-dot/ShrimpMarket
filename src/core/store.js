@@ -21,7 +21,7 @@ import {
 } from '../data/seed.js';
 import { hashPassword } from './auth.js';
 
-export const STORAGE_KEY = 'shrimpmarket_brd_v4';
+export const STORAGE_KEY = 'shrimpmarket_brd_v5';
 
 const memoryStore = new Map();
 
@@ -71,7 +71,8 @@ function buildUsersWithAuth() {
 // สร้างสถานะเริ่มต้นทั้งหมดของระบบ ShrimpMarket
 export function createInitialState() {
   return {
-    version: 4,
+    version: 5,
+    payments: [],
     systemSettings: clone(INITIAL_SYSTEM_SETTINGS),
     provinces: clone(INITIAL_PROVINCES),
     costRates: clone(INITIAL_COST_RATES),
@@ -118,7 +119,7 @@ export function getState() {
   }
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== 4 || !Array.isArray(parsed.users)) {
+    if (!parsed || parsed.version !== 5 || !Array.isArray(parsed.users)) {
       const initial = createInitialState();
       saveState(initial);
       return clone(initial);

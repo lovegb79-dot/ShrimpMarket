@@ -574,8 +574,8 @@ function renderBuyerTab(state, user, tab, uiContext) {
                   <h3 class="ecom-product-card__title">${sp.nameTh} คัดไซซ์ ${lot.sizeLabel} — ${lot.farmerName}</h3>
                   <div class="ecom-product-card__stock">คงเหลือ <strong>${avail.toLocaleString()} กก.</strong> | ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.</div>
                   <div class="ecom-product-card__price-block">
+                    <div class="text-xs text-muted">ราคาขาย</div>
                     <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
-                    ${ref ? `<div class="ecom-product-card__price-note">ราคาอ้างอิง พณ. ${ref.refPricePerKg.toLocaleString()} บ./กก.</div>` : ''}
                   </div>
                   ${
                     !vis.visible
@@ -623,15 +623,48 @@ function renderBuyerTab(state, user, tab, uiContext) {
   }
 
   if (tab === 'deals') {
+    const buyerNotis = (state.notifications || []).filter((n) => n.targetUserId === user.id || (n.role === 'buyer' && !n.targetUserId));
+    const unreadBuyerCount = buyerNotis.filter((n) => !n.read).length;
     return `
       <div class="page-head">
         <div>
-          <h1 class="page-title">ใบเสนอราคาและดีลของฉัน (My RFQs &amp; Deals)</h1>
-          <p class="page-sub">ติดตามสถานะครบ 10 ขั้นตอน — ไม่มีระบบชำระเงินออนไลน์ การชำระเงินเกิดนอกระบบ</p>
+          <h1 class="page-title">คำสั่งซื้อและการติดตามสถานะ</h1>
+          <p class="page-sub">ติดตามสถานะคำสั่งซื้อแบบเรียลไทม์ พร้อมแจ้งเตือนทันทีเมื่อฟาร์มกดยืนยันรับออเดอร์</p>
         </div>
-        ${isPro ? `<button class="btn btn--outline btn--sm" data-action="export-buyer-csv">${icon('download', 15)} <span>Export Excel / CSV</span></button>` : ''}
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${unreadBuyerCount > 0 ? `<button type="button" class="btn btn--outline btn--sm" data-action="mark-notis-read">${icon('check', 14)} <span>อ่านแจ้งเตือนทั้งหมด (${unreadBuyerCount})</span></button>` : ''}
+          ${isPro ? `<button type="button" class="btn btn--outline btn--sm" data-action="export-buyer-csv">${icon('download', 15)} <span>Export Excel / CSV</span></button>` : ''}
+        </div>
       </div>
-      ${myDeals.map((d) => renderDealCard(state, d, user)).join('') || '<div class="surface-card">ยังไม่มีรายการดีล</div>'}
+
+      ${
+        buyerNotis.length
+          ? `
+        <div class="surface-card" style="margin-bottom:18px; border-left:4px solid var(--ocean-primary);">
+          <h2 class="card-title" style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+            ${icon('bell', 16)} <span>การแจ้งเตือนคำสั่งซื้อจากฟาร์ม (${unreadBuyerCount} ใหม่)</span>
+          </h2>
+          ${buyerNotis
+            .slice(0, 6)
+            .map(
+              (n) => `
+              <div class="list-row" style="${!n.read ? 'background:var(--ocean-soft); padding:9px 12px; border-radius:var(--radius-sm); margin-bottom:6px;' : ''}">
+                <div>
+                  <div style="font-weight:700; font-size:0.88rem; display:flex; align-items:center; gap:6px;">
+                    <span>${n.title || 'อัปเดตคำสั่งซื้อ'}</span>
+                    ${!n.read ? '<span class="badge badge--coral">ใหม่</span>' : ''}
+                  </div>
+                  <div class="text-sm text-muted">${n.message}</div>
+                </div>
+                <span class="text-xs text-muted">${String(n.at || '').slice(0, 16).replace('T', ' ')}</span>
+              </div>`
+            )
+            .join('')}
+        </div>`
+          : ''
+      }
+
+      ${myDeals.map((d) => renderDealCard(state, d, user)).join('') || '<div class="surface-card">ยังไม่มีรายการคำสั่งซื้อ</div>'}
     `;
   }
 
@@ -648,42 +681,134 @@ function renderBuyerTab(state, user, tab, uiContext) {
     `;
   }
 
-  // pro_upgrade
+  // pro_upgrade — ระบบสมัครสมาชิก Pro พร้อมชำระเงินผ่านระบบได้ทันที (PromptPay QR / บัตรเครดิต / Mobile Banking)
+  const myReceipts = (state.payments || []).filter((p) => p.userId === user.id);
+  const chargeAmount = !user.hasUsedProPromo
+    ? Number(state.systemSettings.proFirstMonthPromoPrice || 290)
+    : Number(state.systemSettings.proMonthlyPrice || 490);
+  const selectedMethod = uiContext.proPayMethod || 'promptpay';
+
   return `
     <div class="page-head">
       <div>
-        <h1 class="page-title">อัปเกรดสมาชิก Buyer Pro</h1>
-        <p class="page-sub">ได้เห็นกุ้งก่อน ได้จองก่อน และเปรียบเทียบต้นทุนถึงมือได้สูงสุด 5 ฟาร์มพร้อมกัน</p>
+        <h1 class="page-title">สมัครสมาชิก Buyer Pro — ชำระเงินผ่านระบบได้ทันที</h1>
+        <p class="page-sub">ปลดล็อกสั่งจองไม่จำกัด เห็นล็อตล่วงหน้า 30 วัน และเทียบต้นทุนถึงมือได้สูงสุด 5 ฟาร์มพร้อมกัน</p>
       </div>
+      <span class="badge ${isPro ? 'badge--green' : 'badge--gray'}">
+        ${isPro ? 'สถานะปัจจุบัน: Buyer Pro (ใช้งานอยู่)' : 'สถานะปัจจุบัน: Buyer Free'}
+      </span>
     </div>
-    <div class="grid-2">
+
+    <div class="grid-2" style="align-items:start;">
       <div class="surface-card">
-        <span class="badge badge--gray">แผนปัจจุบัน: Free</span>
-        <h2 style="margin:10px 0 4px;">Buyer Free — 0 บาท/เดือน</h2>
-        <ul class="clean-list">
-          <li>ขอใบเสนอราคา (RFQ) ได้ ${state.systemSettings.freeBuyerRfqQuotaPerMonth} ครั้ง/เดือน</li>
-          <li>เห็นประกาศล่วงหน้า ${state.systemSettings.freeBuyerPreHarvestDays} วันก่อนจับ</li>
-          <li>เปรียบเทียบต้นทุนถึงมือได้ทีละ 1 ฟาร์ม</li>
-          <li>ประกาศความต้องการซื้อได้ 1 รายการ</li>
-        </ul>
-      </div>
-      <div class="surface-card surface-card--highlight">
-        <span class="badge badge--coral">แนะนำสำหรับผู้ซื้อมืออาชีพ</span>
+        <span class="badge badge--coral">สิทธิประโยชน์สมาชิก Buyer Pro</span>
         <h2 style="margin:10px 0 4px;">Buyer Pro — ${state.systemSettings.proMonthlyPrice} บาท/เดือน</h2>
-        <p class="text-ocean" style="font-weight:700; margin:0 0 12px;">โปรโมชันเดือนแรกเพียง ${state.systemSettings.proFirstMonthPromoPrice} บาท (เฉพาะการสมัครครั้งแรก)</p>
+        <p class="text-ocean" style="font-weight:700; margin:0 0 12px;">
+          ${!user.hasUsedProPromo ? `โปรโมชันเดือนแรกเพียง ${chargeAmount} บาท (ประหยัด ${state.systemSettings.proMonthlyPrice - chargeAmount} บาท)` : `อัตราต่ออายุปกติ ${chargeAmount} บาท/เดือน`}
+        </p>
         <ul class="clean-list">
-          <li>ขอใบเสนอราคา (RFQ) ไม่จำกัด</li>
-          <li>เห็นประกาศล่วงหน้า ${state.systemSettings.proBuyerPreHarvestDays} วัน และเห็นล็อตโปรโมชันก่อน ${state.systemSettings.promoEarlyAccessHours} ชม.</li>
+          <li>ส่งคำสั่งซื้อ / ขอใบเสนอราคาได้ไม่จำกัด (Free จำกัด ${state.systemSettings.freeBuyerRfqQuotaPerMonth} ครั้ง/เดือน)</li>
+          <li>เห็นล็อตกุ้งเปิดจองล่วงหน้าสูงสุด ${state.systemSettings.proBuyerPreHarvestDays} วันก่อนจับ</li>
           <li>เปรียบเทียบต้นทุนถึงมือพร้อมกันสูงสุด 5 ฟาร์ม</li>
-          <li>Export ประวัติดีลและใบเสนอราคาเป็น Excel / CSV</li>
+          <li>ส่งออกประวัติคำสั่งซื้อเป็น Excel / CSV ได้ตลอดเวลา</li>
         </ul>
-        <div class="alert alert--info" style="margin-top:14px;">ไม่มีระบบตัดบัตรออนไลน์ กดแจ้งความประสงค์เพื่อให้ Admin ติดต่อเปิดสิทธิ์นอกระบบ</div>
+
+        ${
+          myReceipts.length
+            ? `
+          <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+            <h3 style="margin:0 0 8px; font-size:0.92rem;">ใบเสร็จรับเงินอิเล็กทรอนิกส์ล่าสุด</h3>
+            ${myReceipts
+              .slice(0, 3)
+              .map(
+                (rc) => `
+              <div class="list-row" style="padding:8px 0;">
+                <div>
+                  <strong>${rc.referenceNo}</strong>
+                  <div class="text-xs text-muted">${rc.method.toUpperCase()} • ${String(rc.paidAt || '').slice(0, 16).replace('T', ' ')}</div>
+                </div>
+                <div style="text-align:right;">
+                  <strong class="text-ocean">${Number(rc.amount).toLocaleString()} บาท</strong>
+                  <div><span class="badge badge--green">ชำระเงินสำเร็จ</span></div>
+                </div>
+              </div>`
+              )
+              .join('')}
+          </div>`
+            : ''
+        }
+      </div>
+
+      <div class="surface-card surface-card--highlight">
         ${
           isPro
-            ? '<span class="badge badge--green">บัญชีนี้เป็น Buyer Pro อยู่แล้ว</span>'
-            : `<button class="btn btn--coral" data-action="request-pro" ${user.proRequestPending ? 'disabled' : ''}>
-                ${user.proRequestPending ? 'ส่งคำขอถึง Admin แล้ว (รอเปิดสิทธิ์)' : 'แจ้งความประสงค์อัปเกรด Buyer Pro'}
-              </button>`
+            ? `
+          <div style="text-align:center; padding:24px 12px;">
+            <div style="color:var(--success); margin-bottom:10px;">${icon('check-circle', 42)}</div>
+            <h2 style="margin:0 0 6px;">คุณเป็นสมาชิก Buyer Pro เรียบร้อยแล้ว</h2>
+            <p class="text-sm text-muted" style="margin:0 0 16px;">สิทธิ์การใช้งานแบบ Pro เปิดทำงานครบทุกฟีเจอร์แล้ว สามารถสั่งจองล็อตกุ้งได้ไม่จำกัดทันที</p>
+            <button type="button" class="btn btn--coral" data-portal-tab="marketplace">ไปเลือกซื้อล็อตกุ้งทันที</button>
+          </div>`
+            : `
+          <h2 style="margin:0 0 6px; font-size:1.1rem;">ชำระเงินสมัครสมาชิก Pro ผ่านระบบ</h2>
+          <p class="text-xs text-muted" style="margin:0 0 14px;">ยอดชำระสุทธิ: <strong style="color:var(--coral); font-size:1.05rem;">${chargeAmount.toLocaleString()} บาท</strong> (เปิดสิทธิ์อัตโนมัติทันทีหลังชำระ)</p>
+
+          <form id="proPaymentForm">
+            <div class="form-group">
+              <label class="form-label" for="proPayMethod">เลือกช่องทางชำระเงิน</label>
+              <select id="proPayMethod" class="form-control">
+                <option value="promptpay" ${selectedMethod === 'promptpay' ? 'selected' : ''}>PromptPay QR Code (สแกนจ่ายทันที)</option>
+                <option value="card" ${selectedMethod === 'card' ? 'selected' : ''}>บัตรเครดิต / บัตรเดบิต (Visa / Mastercard)</option>
+                <option value="mobile_banking" ${selectedMethod === 'mobile_banking' ? 'selected' : ''}>โอนผ่าน Mobile Banking (K PLUS / SCB / Krungthai)</option>
+              </select>
+            </div>
+
+            ${
+              selectedMethod === 'promptpay'
+                ? `
+              <div style="background:#FFFFFF; border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:16px; text-align:center; margin-bottom:14px;">
+                <div class="text-xs text-muted" style="margin-bottom:8px; font-weight:700;">สแกน Thai QR Payment (PromptPay) — ยอด ${chargeAmount.toLocaleString()}.00 บาท</div>
+                <svg viewBox="0 0 120 120" width="136" height="136" style="display:block; margin:0 auto 8px; border:1px solid #E2E8F0; border-radius:8px; padding:6px; background:#FFF;" aria-label="PromptPay QR Code">
+                  <rect x="8" y="8" width="28" height="28" fill="none" stroke="#0F172A" stroke-width="5"/><rect x="16" y="16" width="12" height="12" fill="#0F172A"/>
+                  <rect x="84" y="8" width="28" height="28" fill="none" stroke="#0F172A" stroke-width="5"/><rect x="92" y="16" width="12" height="12" fill="#0F172A"/>
+                  <rect x="8" y="84" width="28" height="28" fill="none" stroke="#0F172A" stroke-width="5"/><rect x="16" y="92" width="12" height="12" fill="#0F172A"/>
+                  <rect x="46" y="12" width="8" height="8" fill="#0F4C81"/><rect x="60" y="12" width="14" height="8" fill="#0F172A"/>
+                  <rect x="46" y="28" width="16" height="8" fill="#0F172A"/><rect x="68" y="28" width="8" height="16" fill="#0F4C81"/>
+                  <rect x="12" y="48" width="14" height="8" fill="#0F172A"/><rect x="34" y="48" width="18" height="14" fill="#0F4C81"/>
+                  <rect x="58" y="52" width="12" height="12" fill="#0F172A"/><rect x="78" y="48" width="18" height="8" fill="#0F172A"/>
+                  <rect x="102" y="56" width="10" height="16" fill="#0F4C81"/><rect x="48" y="72" width="14" height="10" fill="#0F172A"/>
+                  <rect x="68" y="70" width="16" height="12" fill="#0F4C81"/><rect x="92" y="80" width="18" height="10" fill="#0F172A"/>
+                  <rect x="48" y="92" width="12" height="18" fill="#0F4C81"/><rect x="68" y="94" width="18" height="14" fill="#0F172A"/>
+                  <rect x="94" y="98" width="16" height="12" fill="#0F4C81"/>
+                </svg>
+                <div class="text-xs text-muted">บัญชีรับเงิน: บจก. ชริมป์มาร์เก็ต (ประเทศไทย)</div>
+              </div>`
+                : selectedMethod === 'card'
+                ? `
+              <div class="form-group">
+                <label class="form-label" for="proCardNo">หมายเลขบัตร (16 หลัก)</label>
+                <input id="proCardNo" class="form-control" placeholder="4532 •••• •••• 8899" value="4532 1900 2233 8899" required />
+              </div>
+              <div class="grid-2">
+                <div class="form-group"><label class="form-label">วันหมดอายุ (MM/YY)</label><input class="form-control" value="12/28" required /></div>
+                <div class="form-group"><label class="form-label">CVV</label><input class="form-control" type="password" value="888" maxlength="4" required /></div>
+              </div>`
+                : `
+              <div class="alert alert--info" style="margin-bottom:14px;">
+                <strong>โอนเข้าบัญชีธนาคารกสิกรไทย</strong><br />
+                เลขที่บัญชี: 123-4-56789-0 (บจก. ชริมป์มาร์เก็ต) • ยอด ${chargeAmount.toLocaleString()}.00 บาท
+              </div>`
+            }
+
+            <div class="form-group">
+              <label class="form-label" for="proPayRef">เลขที่อ้างอิงสลิป / หมายเหตุ (ไม่บังคับ)</label>
+              <input id="proPayRef" class="form-control" placeholder="ระบบจะสร้างเลขอ้างอิงอัตโนมัติหากเว้นว่าง" />
+            </div>
+
+            <button type="submit" class="btn btn--coral btn--block">
+              ${icon('check-circle', 16)} <span>ยืนยันชำระเงิน ${chargeAmount.toLocaleString()} บาท และเปิดสิทธิ์ Pro ทันที</span>
+            </button>
+          </form>`
         }
       </div>
     </div>

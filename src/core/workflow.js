@@ -488,8 +488,103 @@ export function transitionDealStatus(actorUser, dealId, nextStatus, details = {}
     at: new Date().toISOString(),
   });
 
+  // แจ้งเตือนกลับไปยังผู้ซื้อทันทีเมื่อฟาร์มกดรับออเดอร์หรืออัปเดตสถานะจัดส่ง
+  const notifyBuyerStatuses = {
+    Quoted: `ฟาร์ม ${deal.farmerName} เสนอราคาคำสั่งซื้อ ${deal.id} (${deal.quotedPricePerKg} บ./กก.) แล้ว`,
+    Confirmed: `ฟาร์ม ${deal.farmerName} กดยืนยันรับออเดอร์ ${deal.id} (${deal.volumeKg.toLocaleString()} กก.) ของคุณแล้ว!`,
+    Harvest_In_Progress: `ออเดอร์ ${deal.id} กำลังจับและชั่งน้ำหนักจริงหน้าบ่อ`,
+    Packing_Ready: `ออเดอร์ ${deal.id} แพ็กน้ำแข็งลงกล่องเสร็จพร้อมจัดส่งแล้ว`,
+    In_Transit: `ออเดอร์ ${deal.id} อยู่ระหว่างขนส่งห้องเย็น${deal.recordedTempC != null ? ` (อุณหภูมิ ${deal.recordedTempC}°C)` : ''}`,
+    Delivered: `ออเดอร์ ${deal.id} ส่งถึงปลายทางแล้ว กรุณาตรวจรับน้ำหนักจริง`,
+    Cancelled: `ออเดอร์ ${deal.id} ถูกยกเลิกและคืนยอดจองเรียบร้อยแล้ว`,
+  };
+  if (notifyBuyerStatuses[nextStatus] && deal.buyerId) {
+    if (!Array.isArray(state.notifications)) state.notifications = [];
+    state.notifications.unshift({
+      id: uid('noti'),
+      role: 'buyer',
+      targetUserId: deal.buyerId,
+      dealId: deal.id,
+      type: `deal_${nextStatus.toLowerCase()}`,
+      title: nextStatus === 'Confirmed' ? 'ฟาร์มยืนยันรับออเดอร์แล้ว' : `อัปเดตสถานะออเดอร์ ${deal.id}`,
+      message: notifyBuyerStatuses[nextStatus],
+      read: false,
+      at: new Date().toISOString(),
+      is_sample: false,
+    });
+  }
+
   saveState(state);
   return { ok: true, deal };
+}
+
+/**
+ * ชำระเงินและเปิดสิทธิ์สมาชิก Buyer Pro ผ่านระบบทันที (PromptPay QR / บัตรเครดิต / Mobile Banking)
+ */
+export function payAndActivateBuyerPro(buyerUser, { paymentMethod = 'promptpay', referenceNo = '' } = {}) {
+  if (!buyerUser || buyerUser.role !== 'buyer') {
+    return { ok: false, error: 'เฉพาะบัญชีผู้ซื้อเท่านั้นที่สามารถสมัครสมาชิก Pro ได้' };
+  }
+  const state = getState();
+  const u = state.users.find((x) => x.id === buyerUser.id);
+  if (!u) return { ok: false, error: 'ไม่พบข้อมูลบัญชีผู้ซื้อ' };
+  if (u.tier === 'pro') {
+    return { ok: false, error: 'บัญชีของคุณเป็นสมาชิก Pro อยู่แล้ว' };
+  }
+
+  const isFirstPromo = !u.hasUsedProPromo;
+  const amount = isFirstPromo
+    ? Number(state.systemSettings.proFirstMonthPromoPrice || 290)
+    : Number(state.systemSettings.proMonthlyPrice || 490);
+  const nowIso = new Date().toISOString();
+  const ref = String(referenceNo || `PAY-${Date.now().toString(36).toUpperCase()}`).trim();
+
+  u.tier = 'pro';
+  u.hasUsedProPromo = true;
+  u.proMonthlyPrice = amount;
+  u.proRequestPending = false;
+  u.proActivatedAt = nowIso;
+
+  const receipt = {
+    id: uid('pay'),
+    userId: u.id,
+    buyerName: u.name,
+    amount,
+    method: paymentMethod,
+    referenceNo: ref,
+    isFirstPromo,
+    status: 'verified',
+    paidAt: nowIso,
+    is_sample: false,
+  };
+  if (!Array.isArray(state.payments)) state.payments = [];
+  state.payments.unshift(receipt);
+
+  if (!Array.isArray(state.notifications)) state.notifications = [];
+  state.notifications.unshift({
+    id: uid('noti'),
+    role: 'buyer',
+    targetUserId: u.id,
+    type: 'pro_activated',
+    title: 'เปิดสิทธิ์สมาชิก Buyer Pro สำเร็จ',
+    message: `ชำระเงิน ${amount.toLocaleString()} บาท (${paymentMethod.toUpperCase()} • เลขที่อ้างอิง ${ref}) เรียบร้อยแล้ว สิทธิ์ Pro ใช้งานได้ทันที`,
+    read: false,
+    at: nowIso,
+    is_sample: false,
+  });
+
+  if (!Array.isArray(state.adminLogs)) state.adminLogs = [];
+  state.adminLogs.unshift({
+    id: uid('log'),
+    actor: u.name,
+    action: 'PRO_SELF_PAYMENT',
+    detail: `ผู้ซื้อชำระเงินสมัครสมาชิก Pro ผ่านระบบ (${paymentMethod}) ยอด ${amount} บาท เลขที่อ้างอิง ${ref}`,
+    at: nowIso,
+    is_sample: false,
+  });
+
+  saveState(state);
+  return { ok: true, user: u, receipt };
 }
 
 /**

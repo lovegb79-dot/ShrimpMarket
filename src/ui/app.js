@@ -33,6 +33,7 @@ import {
   saveHarvestWeighing,
   saveTransportQuote,
   saveDealReview,
+  payBuyerProInDb,
   saveFarmApproval,
   saveBuyerProTier,
   saveReferencePrice,
@@ -51,6 +52,7 @@ const uiState = {
   priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' },
   selectedLotId: null,
   orderDraft: {},
+  proPayMethod: 'promptpay',
   chat: {
     open: false,
     messages: [
@@ -157,6 +159,11 @@ export function renderApp() {
       ? (state.notifications || []).filter((n) => (n.targetUserId === user.id || n.role === 'farmer') && !n.read).length
       : 0;
 
+  const unreadBuyerNotis =
+    user.role === 'buyer'
+      ? (state.notifications || []).filter((n) => (n.targetUserId === user.id || (n.role === 'buyer' && !n.targetUserId)) && !n.read).length
+      : 0;
+
   const roleLabel = user.role === 'buyer' ? `ผู้ซื้อ (${user.tier === 'pro' ? 'Pro' : 'Free'})` : ROLE_DISPLAY[user.role] || user.role;
 
   const sidebarItems = menus
@@ -165,6 +172,7 @@ export function renderApp() {
       <button type="button" class="sidebar-item ${m.id === uiState.activeTab ? 'is-active' : ''}" data-portal-tab="${m.id}">
         ${icon(m.icon, 18)} <span>${m.label}</span>
         ${m.id === 'order_alerts' && unreadFarmerNotis > 0 ? `<span class="noti-pill">${unreadFarmerNotis}</span>` : ''}
+        ${m.id === 'deals' && unreadBuyerNotis > 0 ? `<span class="noti-pill">${unreadBuyerNotis}</span>` : ''}
       </button>`
     )
     .join('');
@@ -277,7 +285,7 @@ function openAuthModal(defaultTab = 'login') {
         </div>
         <div class="demo-grid">
           <button type="button" class="demo-btn" data-demo-login="u_farmer_01">Farmer (เกษตรกร)<span>ฟาร์มบางปะกง</span></button>
-          <button type="button" class="demo-btn" data-demo-login="u_buyer_pro">Buyer (ผู้ซื้อ)<span>บจก. ซีฟู้ดเซ็นทรัล</span></button>
+          <button type="button" class="demo-btn" data-demo-login="u_buyer_free">Buyer (ผู้ซื้อ / ทดลองสมัคร Pro)<span>ร้านอาหารริมทะเล</span></button>
           <button type="button" class="demo-btn" data-demo-login="u_crew_01">Crew Leader (ทีมคนงาน)<span>ทีมจับกุ้งบางปะกง</span></button>
           <button type="button" class="demo-btn" data-demo-login="u_transport_01">Transport (ขนส่งห้องเย็น)<span>อีสเทิร์น โคลด์เชน</span></button>
         </div>
@@ -476,7 +484,16 @@ function syncCalculatorFromForm() {
 }
 
 function bindEvents() {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeModal();
+  });
+
   document.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'appModal') {
+      closeModal();
+      return;
+    }
+
     const tabBtn = e.target.closest('[data-portal-tab]');
     if (tabBtn) {
       uiState.activeTab = tabBtn.dataset.portalTab;
@@ -533,14 +550,9 @@ function bindEvents() {
     } else if (action === 'logout') {
       logout();
       uiState.activeTab = null;
+      uiState.selectedLotId = null;
       showToast('ออกจากระบบเรียบร้อยแล้ว', 'success');
       renderApp();
-    } else if (action === 'hero-prev') {
-      uiState.heroSlideIdx = (uiState.heroSlideIdx - 1 + HERO_SLIDES.length) % HERO_SLIDES.length;
-      updateHeroSlideClasses();
-    } else if (action === 'hero-next') {
-      uiState.heroSlideIdx = (uiState.heroSlideIdx + 1) % HERO_SLIDES.length;
-      updateHeroSlideClasses();
     } else if (action === 'hero-slide-to') {
       uiState.heroSlideIdx = Number(actionEl.dataset.slide || 0);
       renderApp();
@@ -697,6 +709,7 @@ function bindEvents() {
     if (e.target.id === 'pricePeriodSelect') { uiState.priceFilter.period = e.target.value; renderApp(); }
     if (e.target.id === 'priceYearSelect') { uiState.priceFilter.year = e.target.value; renderApp(); }
     if (e.target.id === 'priceModeSelect') { uiState.priceFilter.mode = e.target.value; renderApp(); }
+    if (e.target.id === 'proPayMethod') { uiState.proPayMethod = e.target.value; renderApp(); }
     if (e.target.id === 'filterSpecies') { uiState.filters.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'filterProvince') { uiState.filters.provinceId = e.target.value; renderApp(); }
     if (e.target.closest('#buyerPdpOrderForm')) {
@@ -779,6 +792,17 @@ function bindEvents() {
       } else {
         showAuthError(res.error);
       }
+    } else if (form.id === 'proPaymentForm') {
+      e.preventDefault();
+      const method = document.getElementById('proPayMethod')?.value || 'promptpay';
+      const ref = document.getElementById('proPayRef')?.value || '';
+      const res = payBuyerProInDb(user, { paymentMethod: method, referenceNo: ref });
+      if (res.ok) {
+        showToast(`ชำระเงิน ${res.receipt.amount.toLocaleString()} บาท สำเร็จ! เปิดสิทธิ์ Buyer Pro ทันที`, 'success');
+      } else {
+        showToast(res.error, 'danger');
+      }
+      renderApp();
     } else if (form.id === 'buyerPdpOrderForm') {
       e.preventDefault();
       const res = createRFQ(user, {

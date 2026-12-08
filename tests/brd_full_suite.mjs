@@ -25,7 +25,7 @@ import {
 import { ROLE_MENUS } from '../src/ui/views_portal.js';
 import { renderLandingPage } from '../src/ui/views_landing.js';
 import { buildAssistantReply, renderChatbotWidget } from '../src/ui/chatbot.js';
-import { getLots, createLot, createRFQ, updateDealStatus } from '../src/services/db.js';
+import { getLots, createLot, createRFQ, updateDealStatus, payBuyerProInDb } from '../src/services/db.js';
 
 let passed = 0;
 let failed = 0;
@@ -48,24 +48,25 @@ function assert(cond, msg) {
 resetState();
 logout();
 
-test('1. Public Storefront Landing (3 Pilot Provinces Only, Multi-Year MOC Chart, Hidden Calculator, Chatbot)', () => {
+test('1. Public Storefront (14 Sample Lots w/ Photos, Zero B2B, Zero Retail/Wholesale, Hidden Calculator, Chatbot)', () => {
   assert(getCurrentSessionUser() === null, 'Must start logged out');
   const state = getState();
-  const html = renderLandingPage(state, { heroSlideIdx: 0, publicFilters: { speciesId: 'all', provinceId: 'all', listingType: 'all', search: '' }, priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' } });
+  assert(state.lots.length >= 14, `Must have 10-15 sample lots (found ${state.lots.length})`);
+  assert(state.lots.every((l) => l.shrimpImage && l.shrimpImage.startsWith('assets/')), 'Every sample lot must have a real image path');
+  const html = renderLandingPage(state, { heroSlideIdx: 0, publicFilters: { speciesId: 'all', provinceId: 'all', sizeBand: 'all', listingType: 'all', verifiedOnly: false, search: '' } });
   assert(html.includes('hero-motion-wrap'), 'Ken Burns Hero Motion Slider present');
-  assert(html.includes('ecom-filter-sidebar') && html.includes('ecom-product-grid'), 'Big C / Lotus storefront sidebar + product grid present');
+  assert(html.includes('ecom-filter-sidebar') && html.includes('ecom-product-grid'), 'Storefront sidebar + product grid present');
   assert(html.includes('3 จังหวัดนำร่อง') && html.includes('ฉะเชิงเทรา') && html.includes('ชลบุรี') && html.includes('สมุทรสาคร'), '3 Pilot Provinces shown');
-  assert(html.includes('ดูสเปก & สั่งจองล็อตนี้'), 'CTA button to view specs & order present');
+  assert(html.includes('ราคาขาย') && html.includes('ดูสเปก & สั่งจองล็อตนี้'), 'Selling price & CTA button present');
   assert(!html.includes('landedCostForm'), 'Landed Cost Calculator must be HIDDEN before login');
   assert(!html.includes('portal-sidebar'), 'Internal sidebar must be HIDDEN before login');
   assert(html.includes('Admin Portal') && html.includes('#/admin-login'), 'Hidden Admin Portal footer link present');
-  assert(html.includes('<svg') && html.includes('mex.moc.go.th/page/dit/checkprice/type/R/catid/2') && html.includes('mex.moc.go.th/page/dit/checkprice/type/W/catid/2'), 'Multi-year MOC Retail vs Wholesale chart & sources present');
-  for (const forbiddenTerm of ['BR-12', 'KPI', '100,000', '12 สัปดาห์', 'จสค. 13 หลัก', 'APD']) {
-    assert(!html.includes(forbiddenTerm), `Public page must NOT contain BRD jargon: ${forbiddenTerm}`);
+  for (const forbiddenTerm of ['B2B', 'ค้าปลีก', 'ค้าส่ง', 'Wholesale', 'Retail', 'BR-12', 'KPI', '100,000', 'จสค. 13 หลัก', 'APD']) {
+    assert(!html.includes(forbiddenTerm), `Public page must NOT contain forbidden term: ${forbiddenTerm}`);
   }
 
   const chatHtml = renderChatbotWidget({ open: true, messages: [] });
-  assert(chatHtml.includes('chatbot-panel') && buildAssistantReply('ราคากลางกุ้งขาว').includes('กรมการค้าภายใน'), 'Compact AI Assistant widget works');
+  assert(chatHtml.includes('chatbot-panel') && buildAssistantReply('ราคาขายกุ้งขาว').includes('ราคาขาย'), 'Compact AI Assistant widget works');
 });
 
 test('1b. Database Service Layer (src/services/db.js) & Admin/Super Admin Email+Password Login', () => {
@@ -155,6 +156,7 @@ test('5. End-to-End 10-Status Deal, Mandatory APD, 3-Part Review & Admin Real vs
   assert(transitionDealStatus(farmer, rfq.deal.id, 'Quoted').ok, 'Quoted ok');
   assert(transitionDealStatus(farmer, rfq.deal.id, 'Confirmed').ok, 'Confirmed ok');
   assert(getState().lots.find((l) => l.id === 'lot_001').reservedKg === beforeRes + 300, 'No double deduction on Confirmed');
+  assert(getState().notifications.some((n) => n.role === 'buyer' && n.targetUserId === pro.id && n.dealId === rfq.deal.id && n.title.includes('ยืนยันรับออเดอร์')), 'Buyer receives real-time notification when Farmer confirms order');
   transitionDealStatus(farmer, rfq.deal.id, 'Harvest_In_Progress', { actualWeighedKg: 300 });
   transitionDealStatus(farmer, rfq.deal.id, 'Packing_Ready');
   const tr = quickDemoLogin('u_transport_01').user;
@@ -173,6 +175,18 @@ test('5. End-to-End 10-Status Deal, Mandatory APD, 3-Part Review & Admin Real vs
 
   const kpi = computeKpiDashboard(getState());
   assert(kpi.real.completedDeals === 1 && kpi.real.transportRevenue === 150 && kpi.real.proRevenue === 290, 'Real KPI separated from is_sample');
+  logout();
+});
+
+test('6. In-App Buyer Pro Payment Checkout (PromptPay QR -> Instant Pro Activation + Digital Receipt)', () => {
+  resetState();
+  const freeBuyer = quickDemoLogin('u_buyer_free').user;
+  assert(freeBuyer.tier === 'free', 'Starts as Buyer Free');
+  const payRes = payBuyerProInDb(freeBuyer, { paymentMethod: 'promptpay', referenceNo: 'PP-2026-0001' });
+  assert(payRes.ok && payRes.user.tier === 'pro', 'Instant Pro activation after payment');
+  assert(payRes.receipt.amount === 290 && payRes.receipt.status === 'verified', 'First month promo 290 THB receipt recorded');
+  assert(getState().payments.length === 1 && getState().payments[0].referenceNo === 'PP-2026-0001', 'Receipt persisted in state.payments');
+  assert(getCurrentSessionUser().tier === 'pro', 'Session user immediately reflects Pro tier');
   logout();
 });
 
