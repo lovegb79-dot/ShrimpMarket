@@ -71,7 +71,7 @@ function buildUsersWithAuth() {
 // สร้างสถานะเริ่มต้นทั้งหมดของระบบ ShrimpMarket
 export function createInitialState() {
   return {
-    version: 5,
+    version: 6,
     payments: [],
     systemSettings: clone(INITIAL_SYSTEM_SETTINGS),
     provinces: clone(INITIAL_PROVINCES),
@@ -107,6 +107,76 @@ export function createInitialState() {
   };
 }
 
+function hydrateLegacyState(parsed) {
+  const seedUsersById = new Map(INITIAL_USERS.map((u) => [u.id, u]));
+  const seedLotsById = new Map(INITIAL_LOTS.map((l) => [l.id, l]));
+  const seedCrewsById = new Map(INITIAL_CREWS.map((c) => [c.id, c]));
+  const provNameById = new Map((parsed.provinces || INITIAL_PROVINCES).map((p) => [p.id, p.nameTh]));
+
+  parsed.users = parsed.users.map((u) => {
+    const seed = seedUsersById.get(u.id);
+    if (u.role !== 'farmer') return u;
+    return {
+      ...u,
+      district: u.district || seed?.district || 'เมือง',
+      province: u.province || seed?.province || provNameById.get(u.provinceId) || 'ฉะเชิงเทรา',
+      monthlyCapacityKg: Number.isFinite(Number(u.monthlyCapacityKg))
+        ? Number(u.monthlyCapacityKg)
+        : (seed?.monthlyCapacityKg ?? 5000),
+      completedDealsCount: Number.isFinite(Number(u.completedDealsCount))
+        ? Number(u.completedDealsCount)
+        : (seed?.completedDealsCount ?? 0),
+      coldChainType: u.coldChainType === 'frozen' ? 'frozen' : (seed?.coldChainType || 'chilled'),
+    };
+  });
+
+  if (Array.isArray(parsed.lots)) {
+    parsed.lots = parsed.lots.map((l) => {
+      const seed = seedLotsById.get(l.id);
+      const owner = parsed.users.find((u) => u.id === l.farmerId);
+      return {
+        ...l,
+        district: l.district || seed?.district || owner?.district || 'เมือง',
+        province: l.province || seed?.province || owner?.province || provNameById.get(l.provinceId) || 'ฉะเชิงเทรา',
+        monthlyCapacityKg: Number.isFinite(Number(l.monthlyCapacityKg))
+          ? Number(l.monthlyCapacityKg)
+          : (seed?.monthlyCapacityKg ?? owner?.monthlyCapacityKg ?? 5000),
+        completedDealsCount: Number.isFinite(Number(l.completedDealsCount))
+          ? Number(l.completedDealsCount)
+          : (seed?.completedDealsCount ?? owner?.completedDealsCount ?? 0),
+        ratingAvg: Number.isFinite(Number(l.ratingAvg))
+          ? Number(l.ratingAvg)
+          : (seed?.ratingAvg ?? owner?.ratingAvg ?? 4.7),
+        coldChainType: l.coldChainType === 'frozen' ? 'frozen' : (seed?.coldChainType || 'chilled'),
+      };
+    });
+  }
+
+  if (Array.isArray(parsed.crews)) {
+    parsed.crews = parsed.crews.map((c) => {
+      const seed = seedCrewsById.get(c.id);
+      return {
+        ...c,
+        district: c.district || seed?.district || (Array.isArray(c.districts) && c.districts[0]) || '',
+        province: c.province || seed?.province || provNameById.get(c.provinceId) || '',
+        taskCodes: Array.isArray(c.taskCodes) ? c.taskCodes : (seed?.taskCodes || ['harvest', 'sorting', 'packing']),
+      };
+    });
+  }
+
+  if (Array.isArray(parsed.deals)) {
+    parsed.deals = parsed.deals.map((d) => ({
+      ...d,
+      coldChainType: d.coldChainType === 'frozen' ? 'frozen' : 'chilled',
+      province: d.province || provNameById.get(d.originProvinceId) || 'ฉะเชิงเทรา',
+      district: d.district || 'บางปะกง',
+    }));
+  }
+
+  parsed.version = 6;
+  return parsed;
+}
+
 export function getState() {
   const raw = hasLocalStorage()
     ? globalThis.localStorage.getItem(STORAGE_KEY)
@@ -119,10 +189,15 @@ export function getState() {
   }
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== 5 || !Array.isArray(parsed.users)) {
+    if (!parsed || !Array.isArray(parsed.users) || (parsed.version !== 5 && parsed.version !== 6)) {
       const initial = createInitialState();
       saveState(initial);
       return clone(initial);
+    }
+    if (parsed.version === 5) {
+      const hydrated = hydrateLegacyState(parsed);
+      saveState(hydrated);
+      return clone(hydrated);
     }
     return clone(parsed);
   } catch {

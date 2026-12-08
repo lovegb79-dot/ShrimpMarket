@@ -1,7 +1,7 @@
 # 04_KNOWN_BUGS.md — ShrimpMarket001 Known Bugs & Fix Registry
 
-> **ผู้ดูแลไฟล์ (Exclusive Owner):** `Agent 2 (Librarian)`
-> **วัตถุประสงค์:** บันทึกประวัติบั๊กและวิธีแก้ไขถาวร เพื่อป้องกันไม่ให้ Agent ใดแก้บั๊กวนลูปหรือทำให้บั๊กเดิมกลับมาอีก (**Read-Before-Write**)
+> **ผู้ดูแลไฟล์ (Exclusive Owner):** `bug-gatekeeper` (รายงานตรงต่อ `@supreme-commander`)
+> **วัตถุประสงค์:** บันทึกประวัติบั๊ก กฎห้ามผิดซ้ำ และด่านตรวจสอบคุณภาพ (Quality Gate) เพื่อป้องกันไม่ให้ Agent ใดแก้บั๊กวนลูปหรือทำให้บั๊กเดิมกลับมาอีก (**Read-Before-Write**)
 
 ---
 
@@ -18,8 +18,42 @@
 | **BUG-R1-03** | ความเสี่ยงล้นจอมือถือ `375px–390px` และ Foldable `<= 360px` | `.toast-container` (`max-width: 380px; right: 22px`), `.admin-bar-row` (fixed grid `110px 1fr 84px`), `.inline-num-input`/`.inline-text-input` ขาด `max-width: 100%`, และ `.table-wrap` ขาด touch scroll clamp | ปรับ `.toast-container` เป็น `left: 12px; right: 12px; max-width: calc(100vw - 24px);` บน `<= 767px`, `.admin-bar-row` บน `<= 600px` เป็น `minmax(76px, 92px) 1fr auto`, เพิ่ม `max-width: 100%` ให้ inline inputs และ `.table-wrap` พร้อม `-webkit-overflow-scrolling: touch` | `styles/layout.css`, `styles/components.css` | `RESOLVED` |
 | **BUG-R1-04** | Flex Containers บางจุดขาด `flex-wrap: wrap` เสี่ยงบีบหรือล้นขอบขวาบนจอมือถือ | `.cart-item`, `.cart-item__controls`, `.cold-chain-alert`, `.toggle-row`, `.log-entry__meta` ไม่ได้เปิด `flex-wrap: wrap` และ input ใน `.chatbot-panel__form` ขาด `min-width: 0` | เพิ่ม `flex-wrap: wrap;` ครบทั้ง 5 selectors และตั้ง `flex: 1; min-width: 0;` ให้ input ใน `.chatbot-panel__form` | `styles/components.css` | `RESOLVED` |
 | **BUG-R1-05** | Inline styles ใน HTML/JS ขาด `flex-wrap: wrap` หรือใช้ `height: 38px` / `min-width: 220px` เสี่ยงล้นจอนอก Foldable (`<=360px`) และต่ำกว่า Touch Target `44px` | inline styles ใน `adminPortalView.js` (:128, :292, :423), `kpiView.js` (:256), และ `index.html` (:653, :677, :985, :1466) ใช้ความสูง 38px/ความกว้างคงที่และไม่มี `flex-wrap: wrap` | ปรับ `#adminHeroMotionInterval` และ input หมายเหตุแอดมินเป็น `min-height: 44px; max-width: 100%;` (`min-width: min(220px, 100%)`), เพิ่ม `flex-wrap: wrap; gap: 8px;` ใน header/pill rows ของ `adminPortalView.js`, `kpiView.js`, `index.html`, และตั้ง `#chatbotInput` เป็น `min-height: 44px; min-width: 0; flex: 1;` | `components/ui/adminPortalView.js`, `components/ui/kpiView.js`, `index.html` | `RESOLVED` |
+| **BUG-P3-01** | ชุดเทสเดิม `tests/brd_full_suite.mjs` บรรทัด 64 ล้มเหลวเมื่อเพิ่มตาราง/กราฟราคากลาง `mex.moc.go.th` (ค้าปลีกและค้าส่ง) บนหน้าแรก | เงื่อนไขเก่าห้ามคำว่า `ค้าปลีก` บนหน้าแรก ซึ่งขัดกับข้อกำหนดใหม่ที่ต้องแสดงราคากลางกระทรวงพาณิชย์ทั้งค้าส่งและค้าปลีก | อัปเดตเงื่อนไขใน `tests/brd_full_suite.mjs` ให้ตรวจสอบตาราง/กราฟ `mex.moc.go.th` (ค้าปลีกและค้าส่ง) พร้อมคงกฎห้ามระบบตัดบัตร/ชำระเงินออนไลน์ในเว็บอย่างเคร่งครัด | `tests/brd_full_suite.mjs` | `RESOLVED` |
+
+---
+
+## กฎห้ามผิดซ้ำ (Non-Regression Rules)
+
+1. **ห้ามใช้ Emoji เด็ดขาด (`EMOJI_COUNT === 0`):** ทุกไฟล์ใน `src/` และ `index.html` ต้องใช้ Vector SVG Icons เท่านั้น
+2. **ทุกปุ่มและฟอร์มต้องใช้งานได้จริง 100%:** ทุก `data-action` ใน `src/ui/*.js` และ `index.html` ต้องมี handler ใน `src/ui/app.js` ครบ 100% (ปัจจุบัน 32/32) และทุก `<form>` ต้องมี submit handler ครบ 100%
+3. **ห้ามมีระบบตัดบัตรหรือชำระเงินออนไลน์ในเว็บ:** การอัปเกรด Pro และปิดดีลต้องใช้ช่องทางนอกระบบ (LINE OA / โทรศัพท์) เท่านั้น ห้ามมีฟอร์มกรอกเลขบัตรเครดิต CVV หรือ Payment Gateway ใน UI
+4. **แยกกฎ Cold-Chain `chilled` vs `frozen` ให้ชัดเจน:**
+   - `chilled` (`2–8°C`): ต้องเตือนความสดเมื่อระยะเวลาขนส่ง `> 6 ชม.` และเตือนเมื่ออุณหภูมิอยู่นอกช่วง `2–8°C`
+   - `frozen` (`-18°C`): ห้ามขึ้นเตือนเกณฑ์ 6 ชม. แต่ต้องคิดเรทห้องเย็นแช่แข็ง/เจลเย็น และเตือน `danger` เฉพาะเมื่ออุณหภูมิ `> -18°C`
+   - เมื่อ `hasOwnWorkers === true` ค่าแรง `catching`/`sorting`/`packing` ต้องเป็น `0` เสมอ
+5. **ความครบถ้วนของข้อมูลฟาร์มและล็อตทั้ง 14 รายการ:** ทุกล็อตและฟาร์มต้องมี `district`, `province`, `monthlyCapacityKg`, `completedDealsCount`, `ratingAvg`, `coldChainType` (`'chilled' | 'frozen'`) ครบ และตรงกับคอลัมน์ใน `docs/supabase_schema.sql`
+6. **ซิงก์ข้อมูลทันทีเมื่ออัปเดตโปรไฟล์ฟาร์มหรือสมัครทีมคนงาน:**
+   - `updateFarmProfileInDb` / `updateFarmProfile` ต้องบล็อกบทบาทที่ไม่ใช่ `farmer`/`admin`/`super_admin` และซิงก์ข้อมูลความน่าเชื่อถือไปทุกล็อตของฟาร์มทันที
+   - `submitWorkerApplicationInDb` / `submitWorkerApplication` ต้องบันทึกทีมใหม่เข้าฐานข้อมูล/`state.crews` ทันที และค้นหาผ่าน `getCrewsInDb`/`searchCrews` ได้ทั้งทักษะภาษาไทย/อังกฤษ + จังหวัด + อำเภอ
+7. **ความปลอดภัยบัญชีแอดมิน:** บล็อก Admin Quick Demo Login, บังคับรหัสผ่าน Admin 8–10 ตัวอักษร, และล็อก 5 นาทีเมื่อกรอกผิดครบ 3 ครั้ง
+
+---
+
+## ด่านตรวจสอบคุณภาพก่อนปล่อยผ่าน (Release Quality Gate)
+
+> **สถานะด่านล่าสุด (2026-12-08):** **PASSED (ปล่อยผ่านได้ 100% — 0 Blockers)**
+> **คำสั่งตรวจหลัก:** `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m /Users/dechawichhoomarj/Desktop/ShrimpMarket001/tests/brd_full_suite.mjs`
+
+| Gate ID | รายการตรวจสอบ (Quality Gate) | เกณฑ์ผ่าน (Pass Criteria) | ผลตรวจล่าสุด | สถานะ |
+| :---: | :--- | :--- | :--- | :---: |
+| **QG-01** | BRD & Security Full Suite (`jsc -m`) | ผ่านทุก test case (`0 FAILED`, Exit Code `0`) | `11/11 PASSED (0 FAILED)` | `PASS` |
+| **QG-02** | Zero-Emoji Policy | `EMOJI_COUNT === 0` ใน `src/` และ `index.html` | `0` (ตรวจครบทุกไฟล์ `.js/.mjs/.css/.html`) | `PASS` |
+| **QG-03** | Interactive Control Coverage | `data-action` และ `<form>` มี handler ครบ 100% | `data-action` `32/32 (100%)`, Forms `100%` | `PASS` |
+| **QG-04** | No Online Card / Payment Gateway | ไม่พบฟอร์มตัดบัตร/Payment Gateway ใน UI | `0 hits` (ใช้ LINE OA / โทรศัพท์เท่านั้น) | `PASS` |
+| **QG-05** | Cold-Chain & Landed Cost Logic | `chilled` (เตือน `>6 ชม.`) vs `frozen` (`-18°C` ไม่เตือน 6 ชม., เรทแช่แข็ง) + `hasOwnWorkers=true => 0` | ผ่าน Test #4 | `PASS` |
+| **QG-06** | Farm Trust Data, MOC Prices & Worker Apply | 14 ล็อตครบ 6 ฟิลด์ + SQL ครบ + ตาราง/กราฟ `mex.moc.go.th` + แก้โปรไฟล์ฟาร์ม + สมัคร/กรองคนงาน | ผ่าน Test #1, #7, #8, #9, #10 | `PASS` |
 
 ---
 
 ## บั๊กที่กำลังติดตามในรอบปัจจุบัน (Active Self-Healing Queue)
-*(ว่าง — ปิดครบทั้ง 5 รายการ `BUG-R1-01` ถึง `BUG-R1-05` แล้ว • รอ `Agent 9 (human-qa)` ยืนยันปิดรอบใน `.company/05_QA_REPORT.md`)*
+*(ว่าง — 0 Blockers • ผ่านด่าน Quality Gate ครบทั้ง QG-01 ถึง QG-06 พร้อมให้ `@supreme-commander` สรุปส่งมอบต่อไปยัง `@coordinator` เพื่อ Commit และ Push ขึ้น GitHub)*

@@ -9,7 +9,18 @@
 
 import { SHRIMP_SPECIES, DEAL_STATUS_LABELS } from '../data/seed.js';
 import { getState, saveState, uid } from './store.js';
-import { calculateLandedCost, haversineDistanceKm, round2 } from './landedCost.js';
+import {
+  calculateLandedCost,
+  haversineDistanceKm,
+  normalizeColdChainType,
+  round2,
+} from './landedCost.js';
+
+export const CREW_SKILL_TASKS = Object.freeze([
+  Object.freeze({ code: 'catching', labelTh: 'จับกุ้ง', keywords: ['จับ', 'catching', 'harvest'] }),
+  Object.freeze({ code: 'sorting', labelTh: 'คัดไซซ์', keywords: ['คัด', 'sorting', 'sort'] }),
+  Object.freeze({ code: 'packing', labelTh: 'แพ็กสินค้า', keywords: ['แพ็ก', 'packing', 'pack'] }),
+]);
 
 export function getSpecies(speciesId) {
   return SHRIMP_SPECIES.find((s) => s.id === speciesId) || SHRIMP_SPECIES[0];
@@ -145,12 +156,22 @@ export function createLotListing(farmerUser, payload) {
   });
   const autoPromo = ref ? farmPrice <= ref.refPricePerKg * 0.95 : false;
 
+  const farmerRecord = state.users.find((x) => x.id === farmerUser.id) || farmerUser;
+  const provId = payload.provinceId || farmerRecord.provinceId || 'chachoengsao';
+  const coldChainType = normalizeColdChainType(payload.coldChainType || farmerRecord.coldChainType || 'chilled');
+
   const newLot = {
     id: uid('lot'),
     farmerId: farmerUser.id,
-    farmerName: farmerUser.name,
-    farmerVerified: Boolean(farmerUser.verified),
-    provinceId: payload.provinceId || farmerUser.provinceId || 'chachoengsao',
+    farmerName: farmerRecord.name || farmerUser.name,
+    farmerVerified: Boolean(farmerRecord.verified ?? farmerUser.verified),
+    provinceId: provId,
+    province: String(payload.province || farmerRecord.province || getProvinceName(state, provId)).trim(),
+    district: String(payload.district || farmerRecord.district || '').trim(),
+    monthlyCapacityKg: Number(payload.monthlyCapacityKg ?? farmerRecord.monthlyCapacityKg ?? 0),
+    completedDealsCount: Number(farmerRecord.completedDealsCount ?? 0),
+    ratingAvg: Number(farmerRecord.ratingAvg ?? 4.8),
+    coldChainType,
     pondName: (payload.pondName || 'บ่อใหม่').trim(),
     listingType: payload.listingType === 'ready_stock' ? 'ready_stock' : 'pre_harvest',
     speciesId: sp.id,
@@ -269,7 +290,10 @@ export function requestBuyerProUpgrade(buyerUser) {
 /**
  * Buyer: Send RFQ (FR-19, BR-03, BR-17)
  */
-export function sendRfq(buyerUser, { lotId, volumeKg, destinationProvinceId, transportMode = 'cold_truck', note = '' }) {
+export function sendRfq(
+  buyerUser,
+  { lotId, volumeKg, destinationProvinceId, transportMode = 'cold_truck', coldChainType, note = '' }
+) {
   if (!buyerUser || buyerUser.role !== 'buyer') {
     return { ok: false, error: 'เฉพาะบัญชีผู้ซื้อเท่านั้นที่ส่งคำขอใบเสนอราคา (RFQ) ได้' };
   }
@@ -292,6 +316,8 @@ export function sendRfq(buyerUser, { lotId, volumeKg, destinationProvinceId, tra
     return { ok: false, error: `ปริมาณคงเหลือของล็อตนี้คือ ${availableKg.toLocaleString()} กก. (ป้องกันการขายเกินสต็อก BR-03)` };
   }
 
+  const resolvedColdChainType = normalizeColdChainType(coldChainType || lot.coldChainType || 'chilled');
+
   const lc = calculateLandedCost(
     {
       weightKg: reqKg,
@@ -299,6 +325,7 @@ export function sendRfq(buyerUser, { lotId, volumeKg, destinationProvinceId, tra
       originProvinceId: lot.provinceId,
       destinationProvinceId: destinationProvinceId || u.provinceId || 'bangkok',
       transportMode,
+      coldChainType: resolvedColdChainType,
     },
     state
   );
@@ -324,6 +351,7 @@ export function sendRfq(buyerUser, { lotId, volumeKg, destinationProvinceId, tra
     estimatedLandedLow: lc.landedCostLow,
     estimatedLandedHigh: lc.landedCostHigh,
     transportMode,
+    coldChainType: resolvedColdChainType,
     transporterId: transportMode === 'farm_own' ? null : 'tr_01',
     transporterName: transportMode === 'farm_own' ? 'รถฟาร์มส่งเอง' : 'อีสเทิร์น โคลด์เชน โลจิสติกส์',
     transportQuoteBaht: lc.breakdown.find((b) => b.key === 'transport')?.low || 0,
@@ -478,6 +506,17 @@ export function transitionDealStatus(actorUser, dealId, nextStatus, details = {}
     }
     const baseSent = deal.actualWeighedKg || deal.volumeKg;
     deal.actualLossPct = baseSent > 0 ? round2(((baseSent - receivedKg) / baseSent) * 100) : 0;
+    if (prevStatus !== 'Completed') {
+      const farmerUserRecord = state.users.find((u) => u.id === deal.farmerId);
+      if (farmerUserRecord) {
+        farmerUserRecord.completedDealsCount = Number(farmerUserRecord.completedDealsCount || 0) + 1;
+        state.lots.forEach((l) => {
+          if (l.farmerId === farmerUserRecord.id) {
+            l.completedDealsCount = farmerUserRecord.completedDealsCount;
+          }
+        });
+      }
+    }
   }
 
   deal.status = nextStatus;
@@ -910,4 +949,328 @@ export function computeKpiDashboard(state) {
       pilotDeals: 8,
     },
   };
+}
+
+/**
+ * Farmer / Admin: Update Farm Profile (name, district, province, monthlyCapacityKg, coldChainType, APD)
+ * Synchronizes updated farm trust details to all lots owned by the farmer.
+ */
+export function updateFarmProfile(farmerUser, patch = {}) {
+  if (!farmerUser || !['farmer', 'admin', 'super_admin'].includes(farmerUser.role)) {
+    return { ok: false, error: 'เฉพาะบัญชีเกษตรกร/ฟาร์ม หรือแอดมินเท่านั้นที่แก้ไขโปรไฟล์ฟาร์มได้' };
+  }
+  const state = getState();
+  const isAdminActor = farmerUser.role === 'admin' || farmerUser.role === 'super_admin';
+  const targetId = isAdminActor && patch.farmerId ? patch.farmerId : farmerUser.id;
+  const user = state.users.find((u) => u.id === targetId);
+  if (!user) {
+    return { ok: false, error: 'ไม่พบข้อมูลบัญชีฟาร์มที่ต้องการแก้ไข' };
+  }
+
+  const nextName = patch.name !== undefined ? patch.name : patch.farmName;
+  if (nextName !== undefined) {
+    const cleanName = String(nextName || '').trim();
+    if (!cleanName) return { ok: false, error: 'กรุณาระบุชื่อฟาร์ม' };
+    user.name = cleanName;
+  }
+
+  if (patch.contactName !== undefined) {
+    user.contactName = String(patch.contactName || '').trim();
+  }
+  if (patch.phone !== undefined) {
+    user.phone = String(patch.phone || '').trim();
+  }
+  if (patch.lineId !== undefined) {
+    user.lineId = String(patch.lineId || '').trim();
+  }
+  if (patch.district !== undefined) {
+    user.district = String(patch.district || '').trim();
+  }
+
+  if (patch.provinceId !== undefined) {
+    const cleanProvId = String(patch.provinceId || '').trim();
+    if (cleanProvId) {
+      user.provinceId = cleanProvId;
+      user.province = String(patch.province || getProvinceName(state, cleanProvId)).trim();
+    }
+  } else if (patch.province !== undefined) {
+    const cleanProvName = String(patch.province || '').trim();
+    if (cleanProvName) {
+      user.province = cleanProvName;
+      const matchedProv = state.provinces.find((p) => p.nameTh === cleanProvName || p.id === cleanProvName);
+      if (matchedProv) user.provinceId = matchedProv.id;
+    }
+  }
+
+  if (patch.monthlyCapacityKg !== undefined && patch.monthlyCapacityKg !== '') {
+    const parsedCap = Number(patch.monthlyCapacityKg);
+    if (!Number.isFinite(parsedCap) || parsedCap < 0) {
+      return { ok: false, error: 'กำลังการผลิตต่อเดือนต้องเป็นตัวเลขตั้งแต่ 0 กก. ขึ้นไป' };
+    }
+    user.monthlyCapacityKg = round2(parsedCap);
+  }
+
+  const nextColdChain = patch.coldChainType !== undefined ? patch.coldChainType : patch.defaultColdChainType;
+  if (nextColdChain !== undefined) {
+    user.coldChainType = normalizeColdChainType(nextColdChain);
+  }
+
+  const nextJsk = patch.jorsorkor13;
+  const nextApd = patch.sampleApdNo !== undefined ? patch.sampleApdNo : patch.apdNo;
+  if (nextJsk !== undefined || nextApd !== undefined) {
+    const clean13 = nextJsk !== undefined ? String(nextJsk || '').replace(/\D/g, '') : (user.apdSubmission?.jorsorkor13 || '');
+    if (nextJsk !== undefined && clean13 && clean13.length !== 13) {
+      return { ok: false, error: 'เลข จสค. ต้องครบ 13 หลัก' };
+    }
+    user.apdSubmission = {
+      ...(user.apdSubmission || {}),
+      jorsorkor13: clean13,
+      sampleApdNo: nextApd !== undefined ? String(nextApd || '').trim() : (user.apdSubmission?.sampleApdNo || ''),
+      docRef: String(patch.docRef || user.apdSubmission?.docRef || 'อัปเดตเอกสารผ่านหน้าโปรไฟล์ฟาร์ม').trim(),
+      status: user.verified ? 'verified' : (user.apdSubmission?.status || 'pending'),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  // Sync updated trust/location fields to all lots belonging to this farm
+  for (const lot of state.lots) {
+    if (lot.farmerId === user.id) {
+      lot.farmerName = user.name;
+      if (user.provinceId) lot.provinceId = user.provinceId;
+      if (user.province) lot.province = user.province;
+      if (user.district !== undefined) lot.district = user.district;
+      if (user.monthlyCapacityKg !== undefined) lot.monthlyCapacityKg = user.monthlyCapacityKg;
+      if (user.completedDealsCount !== undefined) lot.completedDealsCount = user.completedDealsCount;
+      if (user.ratingAvg !== undefined) lot.ratingAvg = user.ratingAvg;
+    }
+  }
+
+  saveState(state);
+  return { ok: true, user, farm: user };
+}
+
+function normalizeSkillInput(rawSkills) {
+  const list = Array.isArray(rawSkills)
+    ? rawSkills
+    : typeof rawSkills === 'string'
+      ? rawSkills.split(/[,/|]+/)
+      : [];
+
+  const labels = [];
+  const codes = [];
+
+  for (const raw of list) {
+    const token = String(raw || '').trim();
+    if (!token) continue;
+    const lower = token.toLowerCase();
+    let matched = false;
+    for (const def of CREW_SKILL_TASKS) {
+      if (def.keywords.some((kw) => lower.includes(kw))) {
+        if (!codes.includes(def.code)) codes.push(def.code);
+        if (!labels.includes(def.labelTh)) labels.push(def.labelTh);
+        matched = true;
+      }
+    }
+    if (!matched && !labels.includes(token)) {
+      labels.push(token);
+    }
+  }
+
+  return { labels, codes };
+}
+
+function normalizeDistrictsInput(district, districts) {
+  const result = [];
+  const pushClean = (val) => {
+    const clean = String(val || '').trim();
+    if (clean && !result.includes(clean)) result.push(clean);
+  };
+  if (Array.isArray(districts)) {
+    districts.forEach(pushClean);
+  } else if (typeof districts === 'string') {
+    districts.split(/[,/|]+/).forEach(pushClean);
+  }
+  if (typeof district === 'string') {
+    district.split(/[,/|]+/).forEach(pushClean);
+  }
+  return result;
+}
+
+/**
+ * Worker / Crew Team Self-Application ("สมัครงานทีมจับ-คัด-แพ็ก")
+ * Immediately persists the new crew team into state.crews with skills, district, province, headcount & rate.
+ */
+export function submitWorkerApplication(payload = {}) {
+  const teamName = String(payload.teamName || payload.name || '').trim();
+  const leaderName = String(payload.leaderName || payload.contactName || teamName).trim();
+  const phone = String(payload.phone || '').trim();
+
+  if (!teamName) {
+    return { ok: false, error: 'กรุณาระบุชื่อทีมหรือชื่อผู้สมัคร' };
+  }
+  if (!phone) {
+    return { ok: false, error: 'กรุณาระบุเบอร์โทรศัพท์ติดต่อ' };
+  }
+
+  const { labels: skills, codes: skillCodes } = normalizeSkillInput(payload.skills ?? payload.tasks);
+  if (skills.length === 0) {
+    return { ok: false, error: 'กรุณาเลือกทักษะอย่างน้อย 1 ประเภท (จับกุ้ง / คัดไซซ์ / แพ็กสินค้า)' };
+  }
+
+  const state = getState();
+  const provinceId = String(payload.provinceId || 'chachoengsao').trim() || 'chachoengsao';
+  const province = String(payload.province || getProvinceName(state, provinceId)).trim();
+  const districts = normalizeDistrictsInput(payload.district, payload.districts);
+  if (districts.length === 0) {
+    return { ok: false, error: 'กรุณาระบุอำเภอหรือพื้นที่ที่รับงาน' };
+  }
+
+  const headcount = Math.max(1, Math.round(Number(payload.headcount ?? payload.memberCount ?? 4) || 4));
+  const rateType = ['pond_lump', 'daily', 'per_kg'].includes(payload.rateType)
+    ? payload.rateType
+    : 'daily';
+  const defaultRate = rateType === 'pond_lump' ? 4500 : rateType === 'per_kg' ? 4 : 350;
+  const parsedRate = Number(payload.rateAmount ?? payload.rate ?? defaultRate);
+  const rateAmount = Number.isFinite(parsedRate) && parsedRate > 0 ? round2(parsedRate) : defaultRate;
+
+  const autoRateLabel =
+    rateType === 'pond_lump'
+      ? `เหมาบ่อ ${rateAmount.toLocaleString()} บ./รอบ`
+      : rateType === 'per_kg'
+        ? `${rateAmount.toLocaleString()} บ./กก.`
+        : `รายวัน ${rateAmount.toLocaleString()} บ./คน/วัน`;
+
+  const today = new Date();
+  const defaultDates = [1, 2, 3].map((offset) => {
+    const d = new Date(today.getTime() + offset * 86400000);
+    return d.toISOString().slice(0, 10);
+  });
+
+  const newCrew = {
+    id: uid('crew'),
+    leaderUserId: payload.leaderUserId || null,
+    teamName,
+    leaderName,
+    phone,
+    lineId: String(payload.lineId || '').trim(),
+    skills,
+    skillCodes,
+    headcount,
+    district: districts[0],
+    districts,
+    provinceId,
+    province,
+    rateType,
+    rateAmount,
+    rateLabel: String(payload.rateLabel || autoRateLabel).trim(),
+    equipment: String(payload.equipment || 'อุปกรณ์มาตรฐานทีมจับ-คัด-แพ็ก').trim(),
+    availableDates:
+      Array.isArray(payload.availableDates) && payload.availableDates.length > 0
+        ? payload.availableDates
+        : defaultDates,
+    verified: Boolean(payload.verified),
+    ratingAvg: Number(payload.ratingAvg || 5.0),
+    reviewCount: Number(payload.reviewCount || 0),
+    appliedAt: new Date().toISOString(),
+    is_sample: false,
+  };
+
+  if (!Array.isArray(state.crews)) state.crews = [];
+  state.crews.unshift(newCrew);
+
+  if (!Array.isArray(state.notifications)) state.notifications = [];
+  state.notifications.unshift({
+    id: uid('noti'),
+    role: 'admin',
+    type: 'worker_application',
+    title: `มีทีมแรงงานสมัครใหม่: ${teamName}`,
+    message: `${teamName} (${headcount} คน • ทักษะ: ${skills.join(', ')}) พื้นที่ อ.${districts.join(', ')} จ.${province} — เรท ${newCrew.rateLabel}`,
+    read: false,
+    at: newCrew.appliedAt,
+    is_sample: false,
+  });
+
+  saveState(state);
+  return { ok: true, crew: newCrew };
+}
+
+function crewMatchesTask(crew, taskFilter) {
+  const clean = String(taskFilter || '').trim().toLowerCase();
+  if (!clean || clean === 'all') return true;
+
+  const skillText = [
+    ...(Array.isArray(crew.skills) ? crew.skills : []),
+    ...(Array.isArray(crew.skillCodes) ? crew.skillCodes : []),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  for (const def of CREW_SKILL_TASKS) {
+    if (clean === def.code || def.keywords.some((kw) => clean.includes(kw))) {
+      return def.keywords.some((kw) => skillText.includes(kw));
+    }
+  }
+  return skillText.includes(clean);
+}
+
+/**
+ * Search & filter registered worker crews by task (catching/sorting/packing), provinceId, and district.
+ */
+export function searchCrews(stateOrFilters, maybeFilters) {
+  const hasState = stateOrFilters && typeof stateOrFilters === 'object' && Array.isArray(stateOrFilters.crews);
+  const state = hasState ? stateOrFilters : getState();
+  const filters = hasState ? (maybeFilters || {}) : (stateOrFilters || {});
+
+  const { task = 'all', provinceId = 'all', district = '', search = '' } = filters;
+  const cleanProv = String(provinceId || '').trim().toLowerCase();
+  const cleanDistrict = String(district || '').trim().toLowerCase();
+  const cleanSearch = String(search || '').trim().toLowerCase();
+
+  const crews = Array.isArray(state.crews) ? state.crews : [];
+
+  return crews
+    .filter((crew) => {
+      if (!crewMatchesTask(crew, task)) return false;
+
+      if (cleanProv && cleanProv !== 'all') {
+        const crewProvId = String(crew.provinceId || '').trim().toLowerCase();
+        const crewProvName = String(crew.province || getProvinceName(state, crew.provinceId) || '').trim().toLowerCase();
+        const targetProvName = String(getProvinceName(state, cleanProv) || '').trim().toLowerCase();
+        if (crewProvId !== cleanProv && crewProvName !== cleanProv && crewProvName !== targetProvName) {
+          return false;
+        }
+      }
+
+      if (cleanDistrict && cleanDistrict !== 'all') {
+        const districtHaystack = [
+          crew.district || '',
+          ...(Array.isArray(crew.districts) ? crew.districts : []),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!districtHaystack.includes(cleanDistrict)) return false;
+      }
+
+      if (cleanSearch) {
+        const haystack = [
+          crew.teamName,
+          crew.leaderName,
+          crew.district,
+          ...(Array.isArray(crew.districts) ? crew.districts : []),
+          crew.province || getProvinceName(state, crew.provinceId),
+          ...(Array.isArray(crew.skills) ? crew.skills : []),
+          crew.equipment,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(cleanSearch)) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      if (Boolean(b.verified) !== Boolean(a.verified)) return Number(Boolean(b.verified)) - Number(Boolean(a.verified));
+      return Number(b.ratingAvg || 0) - Number(a.ratingAvg || 0);
+    });
 }

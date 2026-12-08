@@ -2,18 +2,21 @@
  * ShrimpMarket — หน้าแรกตลาดกลางซื้อขายกุ้งสดจากฟาร์ม (Public Storefront)
  *
  * องค์ประกอบหลัก:
- * 1. Top Navigation Bar: โลโก้ + ช่องค้นหาขนาดใหญ่ตรงกลาง + ปุ่มเข้าสู่ระบบ/สมัครสมาชิก + แถบหมวดหมู่กุ้ง
+ * 1. Top Navigation Bar: โลโก้ + ช่องค้นหาขนาดใหญ่ + ปุ่มสมัครงานทีมจับ-คัด-แพ็ก + ปุ่มเข้าสู่ระบบ/สมัครสมาชิก + แถบหมวดหมู่กุ้ง
  * 2. Hero Motion Showcase: แบนเนอร์ภาพเคลื่อนไหว Smooth Ken Burns แสดงฟาร์มกุ้งและบ่อเลี้ยงมาตรฐาน
  * 3. Storefront 2 คอลัมน์:
- *    - แถบตัวกรองด้านซ้าย (Filter Sidebar): จังหวัดนำร่อง 3 จังหวัด, ชนิดกุ้ง, ไซซ์ (ตัว/กก.), สถานะ, ฟาร์ม Verified
- *    - การ์ดสินค้าด้านขวา (3 คอลัมน์): สินค้าตัวอย่าง 14 รายการจากหลายฟาร์มหลายขนาด พร้อมรูปจริง แสดงเฉพาะราคาขาย
- * 4. ห้ามใช้ Emoji เด็ดขาด และซ่อนเครื่องมือภายใน/Admin Portal ไว้จนกว่าจะเข้าสู่ระบบ
+ *    - แถบตัวกรองด้านซ้าย (Filter Sidebar): จังหวัดนำร่อง 3 จังหวัด, ชนิดกุ้ง, ไซซ์ (ตัว/กก.), ประเภทขนส่ง (แช่เย็น/แช่แข็ง), สถานะ, ฟาร์ม Verified
+ *    - การ์ดสินค้าด้านขวา (3 คอลัมน์): ข้อมูลความน่าเชื่อถือฟาร์มครบ (ชื่อฟาร์ม, อำเภอ-จังหวัด, ปิดแล้ว X ดีล, คะแนนรีวิว X/5, กำลังการผลิต X กก./เดือน, ประเภทขนส่ง แช่เย็น/แช่แข็ง)
+ * 4. ตารางและกราฟราคากลางรายวัน & ย้อนหลัง จาก src/data/mocPrices.js (อ้างอิง mex.moc.go.th ค้าปลีกและค้าส่ง)
+ * 5. ช่องทางสมัครงานทีมจับ-คัด-แพ็ก + แจ้งชัดว่าไม่มีระบบตัดบัตร/ชำระเงินออนไลน์ในเว็บ (ใช้ LINE OA / โทรศัพท์)
+ * 6. ห้ามใช้ Emoji เด็ดขาด (Vector SVG Icons เท่านั้น)
  */
 
 import { icon } from './icons.js';
 import { getSpecies, getProvinceName } from '../core/workflow.js';
 import { getLots } from '../services/db.js';
 import { SHRIMP_SPECIES } from '../data/seed.js';
+import { MOC_SOURCES, queryHistoricalPrices } from '../data/mocPrices.js';
 
 export const PILOT_PROVINCE_IDS = Object.freeze(['chachoengsao', 'chonburi', 'samut_sakhon']);
 
@@ -37,18 +40,219 @@ export const HERO_MOTION_SLIDES = Object.freeze([
     image: 'assets/hero-sea-farm.png',
     eyebrow: 'เลือกได้หลายฟาร์ม ครบทุกชนิดและขนาดไซซ์',
     title: 'กุ้งขาวแวนนาไม กุ้งก้ามกราม กุ้งกุลาดำ และกุ้งมังกร พร้อมส่งและจองล่วงหน้า',
-    subtitle: 'ดูปริมาณคงเหลือ รอบจับ และราคาขายต่อกิโลกรัมได้อย่างชัดเจนก่อนส่งคำสั่งซื้อตรงถึงฟาร์ม',
+    subtitle: 'แสดงข้อมูลความน่าเชื่อถือฟาร์ม อำเภอ-จังหวัด จำนวนดีลสำเร็จ คะแนนรีวิว และกำลังการผลิตต่อเดือนชัดเจน',
   },
   {
     image: 'assets/hero-shrimp-harvest.png',
     eyebrow: 'วางแผนจับ คัดไซซ์ และขนส่งห้องเย็นในระบบเดียว',
-    title: 'คุมความสด 2–8°C ตั้งแต่หน้าบ่อจนถึงมือคุณ',
-    subtitle: 'เข้าสู่ระบบเพื่อคำนวณต้นทุนถึงมือ สั่งซื้อล็อตกุ้ง และติดตามสถานะคำสั่งซื้อแบบ Real-time',
+    title: 'รองรับทั้งขนส่งแช่เย็น 2–8°C และแช่แข็ง -18°C ทั่วประเทศ',
+    subtitle: 'เปรียบเทียบราคากลางกระทรวงพาณิชย์ คำนวณต้นทุนถึงมือ และติดต่อฟาร์มตรงผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)',
   },
 ]);
 
 /**
- * เรนเดอร์หน้าตลาดกลางสาธารณะก่อนเข้าสู่ระบบ (แสดงเฉพาะราคาขาย ไม่แสดงราคาค้าปลีก/ค้าส่ง และไม่มีคำว่า B2B)
+ * เรนเดอร์ส่วนตารางและกราฟราคากลางรายวัน & ย้อนหลัง จาก src/data/mocPrices.js
+ * อ้างอิงกรมการค้าภายใน กระทรวงพาณิชย์ (mex.moc.go.th) ทั้งราคาค้าส่งและราคาค้าปลีก
+ */
+export function renderMocPricesSection(priceFilter = {}) {
+  const speciesId = priceFilter.speciesId || 'whiteleg';
+  const period = priceFilter.period || 'yearly';
+  const year = priceFilter.year || 'all';
+  const mode = priceFilter.mode === 'retail' ? 'retail' : 'wholesale';
+
+  const { labels, series } = queryHistoricalPrices({ speciesId, period, year });
+  const modeLabel = mode === 'retail' ? 'ราคาค้าปลีก (Retail)' : 'ราคาค้าส่ง (Wholesale)';
+
+  // คำนวณสเกลแกน Y ของกราฟ SVG
+  const allVals = [];
+  for (const s of series) {
+    for (const pt of s.points) {
+      const v = mode === 'retail' ? pt.retail : pt.wholesale;
+      if (Number.isFinite(v)) allVals.push(v);
+    }
+  }
+  const minVal = allVals.length ? Math.floor(Math.min(...allVals) * 0.92) : 0;
+  const maxVal = allVals.length ? Math.ceil(Math.max(...allVals) * 1.06) : 300;
+  const span = Math.max(10, maxVal - minVal);
+
+  const svgW = 720;
+  const svgH = 260;
+  const padL = 52;
+  const padR = 20;
+  const padT = 20;
+  const padB = 38;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+
+  const xFor = (idx) =>
+    labels.length <= 1 ? padL + plotW / 2 : padL + (idx / (labels.length - 1)) * plotW;
+  const yFor = (val) => padT + plotH - ((val - minVal) / span) * plotH;
+
+  // เส้นตารางแนวนอน 4 เส้น
+  const yTicks = [0, 0.33, 0.66, 1].map((ratio) => {
+    const val = Math.round(minVal + ratio * span);
+    const y = yFor(val);
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="#E2E8F0" stroke-dasharray="4 4" />
+      <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748B">${val}</text>
+    `;
+  }).join('');
+
+  const xLabels = labels
+    .map((lbl, idx) => {
+      if (labels.length > 8 && idx % 2 !== 0 && idx !== labels.length - 1) return '';
+      return `<text x="${xFor(idx).toFixed(1)}" y="${svgH - 12}" text-anchor="middle" font-size="10.5" fill="#64748B">${lbl}</text>`;
+    })
+    .join('');
+
+  const polylinesHtml = series
+    .map((s) => {
+      const coords = s.points
+        .map((pt, idx) => {
+          const val = mode === 'retail' ? pt.retail : pt.wholesale;
+          if (!Number.isFinite(val)) return null;
+          return { x: xFor(idx), y: yFor(val), val };
+        })
+        .filter(Boolean);
+      if (!coords.length) return '';
+      const ptsAttr = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const dots = coords
+        .map(
+          (c) =>
+            `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="${s.color}" stroke="#FFFFFF" stroke-width="1.5"><title>${s.sizeLabel}: ${c.val} บ./กก.</title></circle>`
+        )
+        .join('');
+      return `<polyline fill="none" stroke="${s.color}" stroke-width="2.4" points="${ptsAttr}" />${dots}`;
+    })
+    .join('');
+
+  const legendHtml = series
+    .map(
+      (s) => `
+      <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; color:var(--ink-secondary); background:var(--surface-soft, #F8FAFC); padding:4px 10px; border-radius:999px; border:1px solid var(--border-subtle, #E2E8F0);">
+        <span style="width:10px; height:10px; border-radius:50%; background:${s.color}; display:inline-block;"></span>
+        <span>${s.speciesName} (${s.sizeLabel})</span>
+      </span>`
+    )
+    .join('');
+
+  const tableRowsHtml = series
+    .map((s) => {
+      const valsW = s.points.map((p) => p.wholesale).filter(Number.isFinite);
+      const valsR = s.points.map((p) => p.retail).filter(Number.isFinite);
+      const minW = valsW.length ? Math.min(...valsW) : 0;
+      const maxW = valsW.length ? Math.max(...valsW) : 0;
+      const minR = valsR.length ? Math.min(...valsR) : 0;
+      const maxR = valsR.length ? Math.max(...valsR) : 0;
+      return `
+        <tr>
+          <td>
+            <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${s.color}; margin-right:6px;"></span>
+            <strong>${s.speciesName}</strong> (${s.sizeLabel})
+          </td>
+          <td><strong class="text-ocean">${Number(s.latestWholesale || 0).toLocaleString()} บ./กก.</strong></td>
+          <td><strong style="color:var(--coral, #EA580C);">${Number(s.latestRetail || 0).toLocaleString()} บ./กก.</strong></td>
+          <td class="text-sm text-muted">${minW.toLocaleString()} – ${maxW.toLocaleString()} บ.</td>
+          <td class="text-sm text-muted">${minR.toLocaleString()} – ${maxR.toLocaleString()} บ.</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `
+    <section id="moc-reference-prices" style="margin-top:36px;" aria-label="ตารางและกราฟราคากลางกระทรวงพาณิชย์">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" style="display:flex; align-items:center; gap:8px;">
+            ${icon('trending-up', 22)} <span>ราคากลางกุ้งรายวันและย้อนหลัง (กรมการค้าภายใน กระทรวงพาณิชย์)</span>
+          </h2>
+          <p class="section-sub">
+            เปรียบเทียบแนวโน้มราคาสัตว์น้ำค้าส่งและค้าปลีกย้อนหลังปี 2024–2026 อ้างอิงข้อมูลจาก <strong>mex.moc.go.th</strong>
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="${MOC_SOURCES.wholesale.url}" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm">
+            ${icon('bar-chart', 14)} <span>อ้างอิงราคาค้าส่ง (MOC)</span>
+          </a>
+          <a href="${MOC_SOURCES.retail.url}" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm">
+            ${icon('bar-chart', 14)} <span>อ้างอิงราคาค้าปลีก (MOC)</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="surface-card card">
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="priceSpeciesSelect">ชนิดกุ้ง</label>
+            <select id="priceSpeciesSelect" class="form-control input">
+              ${SHRIMP_SPECIES.map((sp) => `<option value="${sp.id}" ${speciesId === sp.id ? 'selected' : ''}>${sp.nameTh}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="pricePeriodSelect">ช่วงเวลาแสดงผล</label>
+            <select id="pricePeriodSelect" class="form-control input">
+              <option value="yearly" ${period === 'yearly' ? 'selected' : ''}>รายปี (2024–2026)</option>
+              <option value="quarterly" ${period === 'quarterly' ? 'selected' : ''}>รายไตรมาส (Q1–Q4)</option>
+              <option value="monthly" ${period === 'monthly' ? 'selected' : ''}>รายเดือนล่าสุด (12 เดือน)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="priceYearSelect">ปีอ้างอิง</label>
+            <select id="priceYearSelect" class="form-control input">
+              <option value="all" ${year === 'all' ? 'selected' : ''}>ทุกปี (2024–2026)</option>
+              <option value="2026" ${String(year) === '2026' ? 'selected' : ''}>ปี 2026</option>
+              <option value="2025" ${String(year) === '2025' ? 'selected' : ''}>ปี 2025</option>
+              <option value="2024" ${String(year) === '2024' ? 'selected' : ''}>ปี 2024</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="priceModeSelect">ประเภทกราฟราคา</label>
+            <select id="priceModeSelect" class="form-control input">
+              <option value="wholesale" ${mode === 'wholesale' ? 'selected' : ''}>ราคาค้าส่ง (Wholesale)</option>
+              <option value="retail" ${mode === 'retail' ? 'selected' : ''}>ราคาค้าปลีก (Retail)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong style="font-size:0.92rem;">กราฟแนวโน้ม${modeLabel} (บาท/กิโลกรัม)</strong>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">${legendHtml}</div>
+        </div>
+
+        <div style="width:100%; overflow-x:auto; margin-bottom:18px; background:#FFFFFF; border:1px solid var(--border-subtle, #E2E8F0); border-radius:var(--radius-md, 12px); padding:10px;">
+          <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" style="min-width:460px; max-height:280px; display:block;" role="img" aria-label="กราฟราคากลางกุ้งย้อนหลัง">
+            ${yTicks}
+            ${xLabels}
+            ${polylinesHtml}
+          </svg>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ชนิดกุ้ง / ขนาดไซซ์</th>
+                <th>ราคากลางค้าส่งล่าสุด</th>
+                <th>ราคากลางค้าปลีกล่าสุด</th>
+                <th>ช่วงราคาค้าส่งย้อนหลัง</th>
+                <th>ช่วงราคาค้าปลีกย้อนหลัง</th>
+              </tr>
+            </thead>
+            <tbody>${tableRowsHtml}</tbody>
+          </table>
+        </div>
+
+        <div class="text-xs text-muted" style="margin-top:10px;">
+          แหล่งอ้างอิง: <a href="${MOC_SOURCES.wholesale.url}" target="_blank" rel="noopener noreferrer">${MOC_SOURCES.wholesale.label}</a> •
+          <a href="${MOC_SOURCES.retail.url}" target="_blank" rel="noopener noreferrer">${MOC_SOURCES.retail.label}</a>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+/**
+ * เรนเดอร์หน้าตลาดกลางสาธารณะก่อนเข้าสู่ระบบ
  */
 export function renderLandingPage(state, uiState = {}) {
   const slideIdx = ((Number(uiState.heroSlideIdx || 0) % HERO_MOTION_SLIDES.length) + HERO_MOTION_SLIDES.length) % HERO_MOTION_SLIDES.length;
@@ -57,6 +261,7 @@ export function renderLandingPage(state, uiState = {}) {
     provinceId: 'all',
     sizeBand: 'all',
     listingType: 'all',
+    coldChainType: 'all',
     verifiedOnly: false,
     search: '',
   };
@@ -77,6 +282,9 @@ export function renderLandingPage(state, uiState = {}) {
             <button type="button" class="btn btn--glass btn--lg" data-action="open-auth" data-auth-tab="login">
               ${icon('log-in', 17)} <span>เข้าสู่ระบบ / สั่งจอง</span>
             </button>
+            <button type="button" class="btn btn--glass btn--lg" data-action="open-worker-apply">
+              ${icon('users', 17)} <span>สมัครงานทีมจับ-คัด-แพ็ก</span>
+            </button>
           </div>
         </div>
       </div>`
@@ -96,6 +304,7 @@ export function renderLandingPage(state, uiState = {}) {
   }).filter((lot) => {
     if (!PILOT_PROVINCE_IDS.includes(lot.provinceId)) return false;
     if (filters.listingType && filters.listingType !== 'all' && lot.listingType !== filters.listingType) return false;
+    if (filters.coldChainType && filters.coldChainType !== 'all' && (lot.coldChainType || 'chilled') !== filters.coldChainType) return false;
     if (filters.verifiedOnly && !lot.farmerVerified) return false;
     if (selectedSizeBand && selectedSizeBand.id !== 'all') {
       const mid = (Number(lot.sizeMinPcs || 0) + Number(lot.sizeMaxPcs || 0)) / 2;
@@ -123,6 +332,9 @@ export function renderLandingPage(state, uiState = {}) {
         <button type="button" class="ecom-cat-pill ${filters.speciesId === 'lobster' ? 'is-active' : ''}" data-action="pub-cat" data-species="lobster">
           <span>กุ้งมังกร / ล็อบสเตอร์</span>
         </button>
+        <a href="#moc-reference-prices" class="ecom-cat-pill" style="text-decoration:none;">
+          ${icon('trending-up', 14)} <span>ราคากลาง ก.พาณิชย์</span>
+        </a>
       </div>
     </div>
   `;
@@ -172,6 +384,15 @@ export function renderLandingPage(state, uiState = {}) {
         </div>
 
         <div class="ecom-filter-group">
+          <div class="ecom-filter-label">ประเภทขนส่งห้องเย็น</div>
+          <select id="pubFilterColdChain" class="input">
+            <option value="all" ${(filters.coldChainType || 'all') === 'all' ? 'selected' : ''}>ทั้งแช่เย็นและแช่แข็ง</option>
+            <option value="chilled" ${filters.coldChainType === 'chilled' ? 'selected' : ''}>แช่เย็น (2–8°C)</option>
+            <option value="frozen" ${filters.coldChainType === 'frozen' ? 'selected' : ''}>แช่แข็ง (-18°C ส่งระยะไกล)</option>
+          </select>
+        </div>
+
+        <div class="ecom-filter-group">
           <div class="ecom-filter-label">สถานะล็อต</div>
           <select id="pubFilterType" class="input">
             <option value="all" ${filters.listingType === 'all' ? 'selected' : ''}>พร้อมส่ง & จองล่วงหน้า</option>
@@ -190,12 +411,18 @@ export function renderLandingPage(state, uiState = {}) {
     </aside>
   `;
 
-  // การ์ดสินค้าด้านขวา (3 คอลัมน์ แสดงเฉพาะราคาขาย พร้อมรูปจริง)
+  // การ์ดสินค้าด้านขวา (3 คอลัมน์ พร้อมข้อมูลความน่าเชื่อถือฟาร์มครบทุกมิติ)
   const productCardsHtml = pilotLots
     .map((lot) => {
       const sp = getSpecies(lot.speciesId);
-      const provName = getProvinceName(state, lot.provinceId);
+      const provName = lot.province || getProvinceName(state, lot.provinceId);
+      const districtText = lot.district ? `อ.${lot.district} จ.${provName}` : `จ.${provName}`;
       const availKg = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
+      const isFrozen = (lot.coldChainType || 'chilled') === 'frozen';
+      const coldChainLabel = isFrozen ? 'แช่แข็ง -18°C' : 'แช่เย็น 2–8°C';
+      const completedDeals = Number(lot.completedDealsCount ?? 0);
+      const ratingAvg = Number(lot.ratingAvg ?? 4.8).toFixed(1);
+      const monthlyCap = Number(lot.monthlyCapacityKg ?? 0);
       const harvestBadge =
         lot.listingType === 'ready_stock'
           ? 'พร้อมส่งทันที'
@@ -210,19 +437,25 @@ export function renderLandingPage(state, uiState = {}) {
             <div class="ecom-product-card__badges">
               ${lot.farmerVerified ? `<span class="badge badge--green">${icon('shield-check', 12)} ฟาร์ม Verified</span>` : ''}
               <span class="badge ${lot.listingType === 'ready_stock' ? 'badge--ocean' : 'badge--warning'}">${harvestBadge}</span>
+              <span class="badge ${isFrozen ? 'badge--ocean' : 'badge--green'}">${icon('thermometer', 12)} ${coldChainLabel}</span>
             </div>
           </div>
 
           <div class="ecom-product-card__body">
-            <div class="ecom-product-card__spec-tag">${icon('map-pin', 12)} จ.${provName} • ${lot.pondName}</div>
+            <div class="ecom-product-card__spec-tag">${icon('map-pin', 12)} ${districtText} • ${lot.pondName}</div>
             <h3 class="ecom-product-card__title">${sp.nameTh} คัดไซซ์ ${lot.sizeLabel} — ${lot.farmerName}</h3>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; font-size:0.76rem; color:var(--ink-secondary);">
+              <span class="badge badge--gray">${icon('star', 11)} ${ratingAvg}/5</span>
+              <span class="badge badge--gray">${icon('check-circle', 11)} ปิดแล้ว ${completedDeals} ดีล</span>
+              <span class="badge badge--gray">${icon('package', 11)} กำลังการผลิต ${monthlyCap.toLocaleString()} กก./เดือน</span>
+            </div>
             <div class="ecom-product-card__stock">
               คงเหลือ <strong>${availKg.toLocaleString()} กก.</strong> | ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.
             </div>
             <div class="ecom-product-card__price-block">
-              <div class="text-xs text-muted">ราคาขาย</div>
+              <div class="text-xs text-muted">ราคาขายหน้าฟาร์ม</div>
               <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
-              <div class="ecom-product-card__price-note">เข้าสู่ระบบเพื่อคำนวณต้นทุนถึงมือและสั่งซื้อ</div>
+              <div class="ecom-product-card__price-note">ติดต่อฟาร์มผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)</div>
             </div>
             <button type="button" class="btn btn--coral btn--block ecom-product-card__cta" data-action="open-auth" data-auth-tab="login">
               ${icon('file-text', 15)} <span>ดูสเปก & สั่งจองล็อตนี้</span>
@@ -251,12 +484,15 @@ export function renderLandingPage(state, uiState = {}) {
               id="pubFilterSearch"
               class="ecom-search-input"
               type="search"
-              placeholder="ค้นหากุ้งขาว, กุ้งก้ามกราม, ไซซ์ตัว/กก. หรือจังหวัดฟาร์ม..."
+              placeholder="ค้นหากุ้งขาว, กุ้งก้ามกราม, ไซซ์ตัว/กก. หรืออำเภอ/จังหวัดฟาร์ม..."
               value="${filters.search || ''}"
             />
           </div>
 
           <div class="public-header__actions">
+            <button type="button" class="btn btn--outline btn--sm" data-action="open-worker-apply">
+              ${icon('users', 15)} <span>สมัครงานทีมจับ-คัด-แพ็ก</span>
+            </button>
             <button type="button" class="btn btn--outline btn--sm" data-action="open-auth" data-auth-tab="login">
               ${icon('log-in', 15)} <span>เข้าสู่ระบบ</span>
             </button>
@@ -281,9 +517,9 @@ export function renderLandingPage(state, uiState = {}) {
             <div class="section-head">
               <div>
                 <h2 class="section-title">ล็อตกุ้งสดจาก 3 จังหวัดนำร่อง (${pilotLots.length} รายการ)</h2>
-                <p class="section-sub">ฉะเชิงเทรา • ชลบุรี • สมุทรสาคร — เลือกชมล็อตกุ้งหลากหลายฟาร์มและขนาดไซซ์ พร้อมส่งและจองล่วงหน้า</p>
+                <p class="section-sub">ฉะเชิงเทรา • ชลบุรี • สมุทรสาคร — แสดงความน่าเชื่อถือฟาร์ม อำเภอ-จังหวัด ดีลสำเร็จ คะแนนรีวิว กำลังการผลิต และประเภทขนส่งครบถ้วน</p>
               </div>
-              <span class="badge badge--ocean">${icon('shield-check', 13)} ซื้อขายตรงจากฟาร์ม • สั่งจองและติดตามสถานะได้จริง</span>
+              <span class="badge badge--ocean">${icon('shield-check', 13)} ซื้อขายตรงจากฟาร์ม • ไม่มีตัดบัตรออนไลน์ (ใช้ LINE OA / โทรศัพท์)</span>
             </div>
 
             <div class="ecom-store-layout">
@@ -300,13 +536,32 @@ export function renderLandingPage(state, uiState = {}) {
               </div>
             </div>
           </section>
+
+          <!-- ตารางและกราฟราคากลางกระทรวงพาณิชย์ (mex.moc.go.th) -->
+          ${renderMocPricesSection(uiState.priceFilter)}
+
+          <!-- ช่องทางสมัครงานทีมคนงานจับ-คัด-แพ็ก -->
+          <section id="worker-apply-banner" style="margin-top:32px;">
+            <div class="surface-card card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+              <div>
+                <div class="badge badge--ocean" style="margin-bottom:8px;">${icon('users', 13)} เปิดรับสมัครเครือข่ายทีมแรงงานภาคตะวันออก & ภาคกลาง</div>
+                <h2 class="section-title" style="margin:0 0 6px;">มีทีมจับกุ้ง คัดไซซ์ หรือแพ็กสินค้า? เข้าร่วมเครือข่าย ShrimpMarket ฟรี</h2>
+                <p class="section-sub" style="margin:0;">
+                  ลงทะเบียนระดับทีมตามมาตรฐาน PDPA ระบุทักษะ (จับกุ้ง / คัดไซซ์ / แพ็กสินค้า) อำเภอ จังหวัด และเรทค่าแรง เพื่อให้ฟาร์มค้นหาและจองงานได้ทันที
+                </p>
+              </div>
+              <button type="button" class="btn btn--coral btn--lg" data-action="open-worker-apply">
+                ${icon('user-plus', 17)} <span>สมัครงานทีมจับ-คัด-แพ็ก</span>
+              </button>
+            </div>
+          </section>
         </div>
       </main>
 
       <footer class="public-footer">
         <div class="public-container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <div class="text-xs text-muted">
-            © 2026 ShrimpMarket • แพลตฟอร์มตลาดกลางวางแผนซื้อขายกุ้งสดจากฟาร์มโดยตรง
+            © 2026 ShrimpMarket • แพลตฟอร์มตลาดกลางวางแผนซื้อขายกุ้งสดจากฟาร์มโดยตรง (ติดต่อผ่าน LINE OA / โทรศัพท์ ไม่มีระบบตัดบัตรออนไลน์)
           </div>
           <div>
             <a href="#/admin-login" class="text-xs text-muted" style="text-decoration:none; opacity:0.65;" data-action="open-admin-login">

@@ -18,6 +18,29 @@
 const ROAD_FACTOR = 1.22;
 const AVG_SPEED_KMH = 65;
 
+export const COLD_CHAIN_TYPES = Object.freeze({
+  chilled: Object.freeze({
+    id: 'chilled',
+    labelTh: 'แช่เย็น (Chilled 2–8°C)',
+    tempRangeLabel: '2–8°C',
+    minTempC: 2,
+    maxTempC: 8,
+    enforcesSixHourRule: true,
+  }),
+  frozen: Object.freeze({
+    id: 'frozen',
+    labelTh: 'แช่แข็ง (Frozen -18°C)',
+    tempRangeLabel: '-18°C',
+    minTempC: -25,
+    maxTempC: -18,
+    enforcesSixHourRule: false,
+  }),
+});
+
+export function normalizeColdChainType(coldChainType) {
+  return String(coldChainType || '').trim().toLowerCase() === 'frozen' ? 'frozen' : 'chilled';
+}
+
 export function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
@@ -36,19 +59,43 @@ export function haversineDistanceKm(p1, p2) {
   return round2(Math.max(15, straight * ROAD_FACTOR));
 }
 
-export function evaluateFreshness({ transitHours, tempC, settings }) {
+export function evaluateFreshness({ transitHours, tempC, settings, coldChainType = 'chilled' }) {
+  const mode = normalizeColdChainType(coldChainType);
+  const hasTemp = tempC !== null && tempC !== undefined && tempC !== '';
+
+  if (mode === 'frozen') {
+    const frozenMaxC = settings?.frozenTempMaxC ?? -18;
+    const tempTooWarm = hasTemp && Number(tempC) > frozenMaxC;
+    if (tempTooWarm) {
+      return {
+        level: 'danger',
+        isAlert: true,
+        coldChainType: 'frozen',
+        title: `เตือนห้องเย็นแช่แข็งเร่งด่วน! อุณหภูมิ ${tempC}°C สูงกว่าเกณฑ์ ${frozenMaxC}°C`,
+        detail: 'เสี่ยงต่อการละลายและสูญเสียคุณภาพเนื้อกุ้ง กรุณาตรวจสอบตู้แช่แข็ง -18°C ทันที',
+      };
+    }
+    return {
+      level: 'safe',
+      isAlert: false,
+      coldChainType: 'frozen',
+      title: `ขนส่งแช่แข็งมาตรฐาน -18°C (รองรับระยะทางไกล ~${transitHours} ชม. ไม่ติดเกณฑ์เตือน 6 ชม.)`,
+      detail: 'ระบบควบคุมความเย็นแบบแช่แข็ง -18°C ออกแบบสำหรับส่งข้ามภูมิภาคและระยะทางไกล โดยคงความสดของสินค้าได้ต่อเนื่อง',
+    };
+  }
+
   const maxHours = settings?.freshnessMaxTransitHours ?? 6;
   const minC = settings?.freshnessTempMinC ?? 2;
   const maxC = settings?.freshnessTempMaxC ?? 8;
 
   const hoursExceeded = Number(transitHours) > maxHours;
-  const hasTemp = tempC !== null && tempC !== undefined && tempC !== '';
   const tempOutOfRange = hasTemp && (Number(tempC) < minC || Number(tempC) > maxC);
 
   if (tempOutOfRange) {
     return {
       level: 'danger',
       isAlert: true,
+      coldChainType: 'chilled',
       title: `เตือนความสดเร่งด่วน! อุณหภูมิ ${tempC}°C อยู่นอกช่วงมาตรฐาน ${minC}–${maxC}°C`,
       detail: 'มีความเสี่ยงกุ้งเสื่อมคุณภาพ/หัวดำ (Melanosis) กรุณาตรวจสอบระบบห้องเย็นหรือเปลี่ยนเป็นพัสดุ/รถห้องเย็นคุมอุณหภูมิทันที',
     };
@@ -57,13 +104,15 @@ export function evaluateFreshness({ transitHours, tempC, settings }) {
     return {
       level: 'warning',
       isAlert: true,
+      coldChainType: 'chilled',
       title: `เตือนความสด! เวลาขนส่งประมาณ ${transitHours} ชม. เกินเกณฑ์ ${maxHours} ชม.`,
-      detail: 'ระบบไม่รับประกันความสดจากระยะทางอย่างเดียว แนะนำเพิ่มสัดส่วนน้ำแข็งเป็น 1:1.5 และใช้รถห้องเย็นคุมอุณหภูมิ 2–8°C',
+      detail: 'ระบบไม่รับประกันความสดจากระยะทางอย่างเดียว แนะนำเพิ่มสัดส่วนน้ำแข็งเป็น 1:1.5 หรือเปลี่ยนเป็นขนส่งแช่แข็ง (-18°C) สำหรับระยะไกล',
     };
   }
   return {
     level: 'safe',
     isAlert: false,
+    coldChainType: 'chilled',
     title: `อยู่ในเกณฑ์ความสดมาตรฐาน (เดินทาง ~${transitHours} ชม., เกณฑ์อุณหภูมิ ${minC}–${maxC}°C)`,
     detail: 'ระยะเวลาขนส่งและอุณหภูมิอยู่ในช่วงที่เหมาะสมสำหรับการส่งกุ้งสดแช่เย็น',
   };
@@ -77,6 +126,8 @@ export function calculateLandedCost(input, state) {
   const weightKg = Math.max(1, Number(input.weightKg || 1000));
   const farmPricePerKg = Math.max(1, Number(input.farmPricePerKg || 150));
   const shrimpTotal = round2(weightKg * farmPricePerKg);
+  const coldChainType = normalizeColdChainType(input.coldChainType);
+  const isFrozen = coldChainType === 'frozen';
 
   const originProv = provinces.find((p) => p.id === input.originProvinceId) || provinces[0];
   const destProv = provinces.find((p) => p.id === input.destinationProvinceId) || provinces.find((p) => p.id === 'bangkok') || provinces[0];
@@ -125,7 +176,7 @@ export function calculateLandedCost(input, state) {
   const packingHigh = packers * rates.packing.dailyPerPersonHigh;
   const packingStatus = hasOwnWorkers ? 'User Input' : rates.packing.status;
 
-  // 3. Ice Cost (1:1 block to 1:1.5 crushed unless user specifies exact type/ratio)
+  // 3. Ice / Deep-Freeze Prep Cost
   const iceMode = input.iceMode || 'range_brd'; // range_brd | block | crushed
   const iceRatioInput = Number(input.iceRatio || 1.0);
   let iceLow = 0;
@@ -135,7 +186,17 @@ export function calculateLandedCost(input, state) {
   let iceStatus = rates.ice.status;
   let iceNote = '';
 
-  if (iceMode === 'block') {
+  if (isFrozen) {
+    // Frozen (-18°C): blast-freezing prep + dry-ice/gel coolant (lower bulk weight, higher deep-freeze prep cost)
+    const frozenPrepLow = rates.ice.frozenPrepPerKgLow ?? 4.5;
+    const frozenPrepHigh = rates.ice.frozenPrepPerKgHigh ?? 6.0;
+    iceKgLow = round2(weightKg * 0.25);
+    iceKgHigh = round2(weightKg * 0.35);
+    iceLow = round2(weightKg * frozenPrepLow);
+    iceHigh = round2(weightKg * frozenPrepHigh);
+    iceStatus = 'Estimated';
+    iceNote = `ค่าแช่เยือกแข็ง (-18°C) และเจลเย็น/น้ำแข็งแห้ง (${frozenPrepLow.toFixed(2)}–${frozenPrepHigh.toFixed(2)} บ./กก.)`;
+  } else if (iceMode === 'block') {
     iceKgLow = round2(weightKg * iceRatioInput);
     iceKgHigh = iceKgLow;
     iceLow = round2(iceKgLow * rates.ice.blockPerKg);
@@ -174,22 +235,30 @@ export function calculateLandedCost(input, state) {
   if (packagingType === 'crate') {
     boxesLow = Math.ceil((weightKg + iceKgLow) / rates.packaging.reusableCrateCapacityKg);
     boxesHigh = Math.ceil((weightKg + iceKgHigh) / rates.packaging.reusableCrateCapacityKg);
-    packagingLow = round2(boxesLow * rates.packaging.reusableCrateCostPerRound);
-    packagingHigh = round2(boxesHigh * rates.packaging.reusableCrateCostPerRound);
-    packagingNote = `ลังพลาสติกหมุนเวียน ${boxesLow}–${boxesHigh} ใบ (~${rates.packaging.reusableCrateCostPerRound} บ./รอบ)`;
+    const crateUnitCost = isFrozen
+      ? round2(rates.packaging.reusableCrateCostPerRound * 1.2)
+      : rates.packaging.reusableCrateCostPerRound;
+    packagingLow = round2(boxesLow * crateUnitCost);
+    packagingHigh = round2(boxesHigh * crateUnitCost);
+    packagingNote = isFrozen
+      ? `ลังฉนวนแช่แข็งหมุนเวียน ${boxesLow}–${boxesHigh} ใบ (~${crateUnitCost} บ./รอบ)`
+      : `ลังพลาสติกหมุนเวียน ${boxesLow}–${boxesHigh} ใบ (~${crateUnitCost} บ./รอบ)`;
   } else {
     boxesLow = Math.ceil((weightKg + iceKgLow) / foamSpec.sizeKg);
     boxesHigh = Math.ceil((weightKg + iceKgHigh) / foamSpec.sizeKg);
-    packagingLow = round2(boxesLow * foamSpec.price);
-    packagingHigh = round2(boxesHigh * foamSpec.price);
+    const boxUnitPrice = isFrozen ? foamSpec.price + 15 : foamSpec.price;
+    packagingLow = round2(boxesLow * boxUnitPrice);
+    packagingHigh = round2(boxesHigh * boxUnitPrice);
+    const boxTitle = isFrozen ? `${foamSpec.label} (ซีลกันความเย็น -18°C)` : foamSpec.label;
     packagingNote = boxesLow === boxesHigh
-      ? `${foamSpec.label} × ${boxesLow} กล่อง (${foamSpec.price} บ./กล่อง)`
-      : `${foamSpec.label} × ${boxesLow}–${boxesHigh} กล่อง (${foamSpec.price} บ./กล่อง)`;
+      ? `${boxTitle} × ${boxesLow} กล่อง (${boxUnitPrice} บ./กล่อง)`
+      : `${boxTitle} × ${boxesLow}–${boxesHigh} กล่อง (${boxUnitPrice} บ./กล่อง)`;
   }
   const packagingStatus = rates.packaging.status;
 
-  // 5. Transport (3 modes: farm_own | cold_truck | chilled_parcel)
+  // 5. Transport (3 modes: farm_own | cold_truck | chilled_parcel; supports chilled 2–8°C vs frozen -18°C)
   const transportMode = input.transportMode || 'cold_truck';
+  const frozenTransportMultiplier = isFrozen ? (rates.transport.frozenRateMultiplier ?? 1.25) : 1;
   let transportLow = 0;
   let transportHigh = 0;
   let transportStatus = rates.transport.status;
@@ -200,35 +269,47 @@ export function calculateLandedCost(input, state) {
     transportLow = customFee;
     transportHigh = customFee;
     transportStatus = 'User Input';
-    transportNote = customFee === 0 ? 'รถฟาร์มส่งเอง (0 บาท)' : `รถฟาร์มส่งเอง (${customFee.toLocaleString()} บาท)`;
+    const modePrefix = isFrozen ? 'รถฟาร์มห้องเย็นแช่แข็ง (-18°C)' : 'รถฟาร์มส่งเอง';
+    transportNote = customFee === 0 ? `${modePrefix} (0 บาท)` : `${modePrefix} (${customFee.toLocaleString()} บาท)`;
   } else if (transportMode === 'chilled_parcel') {
     const parcelBoxesLow = boxesLow;
     const parcelBoxesHigh = boxesHigh;
-    const perBoxLow = boxSizeKg <= 10 ? 90 : boxSizeKg <= 20 ? 180 : 280;
-    const perBoxHigh = boxSizeKg <= 10 ? 150 : boxSizeKg <= 20 ? 290 : 410;
+    const baseLow = boxSizeKg <= 10 ? 90 : boxSizeKg <= 20 ? 180 : 280;
+    const baseHigh = boxSizeKg <= 10 ? 150 : boxSizeKg <= 20 ? 290 : 410;
+    const perBoxLow = round2(baseLow * (isFrozen ? 1.3 : 1));
+    const perBoxHigh = round2(baseHigh * (isFrozen ? 1.3 : 1));
     transportLow = round2(parcelBoxesLow * perBoxLow);
     transportHigh = round2(parcelBoxesHigh * perBoxHigh);
     transportStatus = 'Estimated';
-    transportNote = `พัสดุแช่เย็น ${parcelBoxesLow}–${parcelBoxesHigh} กล่อง (${perBoxLow}–${perBoxHigh} บ./กล่อง)`;
+    transportNote = isFrozen
+      ? `พัสดุแช่แข็ง (-18°C) ${parcelBoxesLow}–${parcelBoxesHigh} กล่อง (${perBoxLow}–${perBoxHigh} บ./กล่อง)`
+      : `พัสดุแช่เย็น ${parcelBoxesLow}–${parcelBoxesHigh} กล่อง (${perBoxLow}–${perBoxHigh} บ./กล่อง)`;
   } else {
-    // cold_truck
+    // cold_truck (Chilled 2–8°C vs Frozen -18°C reefer rate)
     const trips = Math.max(1, Math.ceil(weightKg / rates.transport.coldTruckCapacityKg));
     const distanceMultiplier = distanceKm <= 160 ? 1 : round2(distanceKm / 120);
     if (input.verifiedTransportQuote && Number(input.verifiedTransportQuote) > 0) {
       transportLow = round2(Number(input.verifiedTransportQuote));
       transportHigh = transportLow;
       transportStatus = 'Verified';
-      transportNote = `ราคาเสนอจริงจากผู้ขนส่ง (${trips} เที่ยว)`;
+      transportNote = isFrozen
+        ? `ราคาเสนอจริงจากผู้ขนส่งแช่แข็ง -18°C (${trips} เที่ยว)`
+        : `ราคาเสนอจริงจากผู้ขนส่ง (${trips} เที่ยว)`;
     } else if (distanceKm <= 160) {
-      transportLow = round2(trips * rates.transport.coldTruckEastToBkkMid);
-      transportHigh = round2(trips * rates.transport.coldTruckEastToBkkMid);
+      const tripRate = round2(rates.transport.coldTruckEastToBkkMid * frozenTransportMultiplier);
+      transportLow = round2(trips * tripRate);
+      transportHigh = round2(trips * tripRate);
       transportStatus = 'Estimated';
-      transportNote = `รถห้องเย็นราคากลาง ${rates.transport.coldTruckEastToBkkMid.toLocaleString()} บ./เที่ยว × ${trips} เที่ยว (${originProv.nameTh}→${destProv.nameTh})`;
+      transportNote = isFrozen
+        ? `รถห้องเย็นแช่แข็ง (-18°C) เรท ${tripRate.toLocaleString()} บ./เที่ยว × ${trips} เที่ยว (${originProv.nameTh}→${destProv.nameTh})`
+        : `รถห้องเย็นราคากลาง ${tripRate.toLocaleString()} บ./เที่ยว × ${trips} เที่ยว (${originProv.nameTh}→${destProv.nameTh})`;
     } else {
-      transportLow = round2(trips * rates.transport.coldTruckEastToBkkLow * distanceMultiplier);
-      transportHigh = round2(trips * rates.transport.coldTruckEastToBkkHigh * distanceMultiplier);
+      transportLow = round2(trips * rates.transport.coldTruckEastToBkkLow * distanceMultiplier * frozenTransportMultiplier);
+      transportHigh = round2(trips * rates.transport.coldTruckEastToBkkHigh * distanceMultiplier * frozenTransportMultiplier);
       transportStatus = 'Estimated';
-      transportNote = `รถห้องเย็นเหมาเที่ยวตามระยะทาง ${distanceKm} กม. × ${trips} เที่ยว`;
+      transportNote = isFrozen
+        ? `รถห้องเย็นแช่แข็ง (-18°C) เหมาเที่ยวระยะไกล ${distanceKm} กม. × ${trips} เที่ยว`
+        : `รถห้องเย็นเหมาเที่ยวตามระยะทาง ${distanceKm} กม. × ${trips} เที่ยว`;
     }
   }
 
@@ -236,9 +317,9 @@ export function calculateLandedCost(input, state) {
   const otherCost = Math.max(0, Number(input.otherCost || 0));
   const otherStatus = otherCost > 0 ? 'User Input' : 'Verified';
 
-  // 7. Transport Loss (Drip loss 2.0–2.5% + Quality loss 0–2.0% = 2.0–4.5%)
-  const lossLowPct = round2(rates.loss.dripLossLowPct + rates.loss.qualityLossLowPct);
-  const lossHighPct = round2(rates.loss.dripLossHighPct + rates.loss.qualityLossHighPct);
+  // 7. Transport Loss (Chilled: Drip 2.0–2.5% + Quality 0–2.0% = 2.0–4.5% | Frozen -18°C: 0.5–1.5%)
+  const lossLowPct = isFrozen ? 0.5 : round2(rates.loss.dripLossLowPct + rates.loss.qualityLossLowPct);
+  const lossHighPct = isFrozen ? 1.5 : round2(rates.loss.dripLossHighPct + rates.loss.qualityLossHighPct);
   const deliveredWeightHigh = round2(weightKg * (1 - lossLowPct / 100)); // Best case (2% loss -> 980 kg)
   const deliveredWeightLow = round2(weightKg * (1 - lossHighPct / 100)); // High loss case (4.5% loss -> 955 kg)
 
@@ -253,16 +334,18 @@ export function calculateLandedCost(input, state) {
     { key: 'catching', label: 'ค่าจับกุ้ง', low: catchingLow, high: catchingHigh, status: catchingStatus, note: catchingNote },
     { key: 'sorting', label: `ค่าคัดไซซ์ (${sorters} คน)`, low: sortingLow, high: sortingHigh, status: sortingStatus, note: hasOwnWorkers ? 'ฟาร์มมีคนงานเอง (0 บ.)' : `${rates.sorting.dailyPerPersonLow}–${rates.sorting.dailyPerPersonHigh} บ./คน/วัน` },
     { key: 'packing', label: `ค่าแพ็ก (${packers} คน)`, low: packingLow, high: packingHigh, status: packingStatus, note: hasOwnWorkers ? 'ฟาร์มมีคนงานเอง (0 บ.)' : `${rates.packing.dailyPerPersonLow}–${rates.packing.dailyPerPersonHigh} บ./คน/วัน` },
-    { key: 'ice', label: 'ค่าน้ำแข็ง', low: iceLow, high: iceHigh, status: iceStatus, note: iceNote },
+    { key: 'ice', label: isFrozen ? 'ค่าแช่เยือกแข็ง / เจลเย็น (-18°C)' : 'ค่าน้ำแข็ง', low: iceLow, high: iceHigh, status: iceStatus, note: iceNote },
     { key: 'packaging', label: 'ค่าบรรจุภัณฑ์ (กล่องโฟม/ลัง)', low: packagingLow, high: packagingHigh, status: packagingStatus, note: packagingNote },
-    { key: 'transport', label: 'ค่าขนส่ง', low: transportLow, high: transportHigh, status: transportStatus, note: transportNote },
+    { key: 'transport', label: isFrozen ? 'ค่าขนส่งห้องเย็นแช่แข็ง (-18°C)' : 'ค่าขนส่งห้องเย็นแช่เย็น (2–8°C)', low: transportLow, high: transportHigh, status: transportStatus, note: transportNote },
     { key: 'other', label: 'ค่าใช้จ่ายอื่น', low: otherCost, high: otherCost, status: otherStatus, note: otherCost > 0 ? 'ผู้ใช้งานกรอกเพิ่ม' : 'ไม่มีค่าใช้จ่ายเพิ่มเติม' },
   ];
 
   const hasEstimatedOrMissing = breakdown.some((b) => b.status === 'Estimated' || b.status === 'Missing') || lossLowPct !== lossHighPct;
-  const freshness = evaluateFreshness({ transitHours, tempC: input.tempC, settings });
+  const freshness = evaluateFreshness({ transitHours, tempC: input.tempC, settings, coldChainType });
 
   return {
+    coldChainType,
+    coldChainLabel: COLD_CHAIN_TYPES[coldChainType].labelTh,
     originProvince: originProv,
     destinationProvince: destProv,
     distanceKm,

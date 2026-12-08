@@ -177,11 +177,16 @@ CREATE TABLE public.farms (
   province_id uuid NOT NULL REFERENCES public.locations(id) ON DELETE CASCADE,
   district_id uuid REFERENCES public.locations(id) ON DELETE SET NULL,
   subdistrict_id uuid REFERENCES public.locations(id) ON DELETE SET NULL,
+  district text,
+  province text,
   latitude numeric,
   longitude numeric,
   farm_type text,
   number_of_ponds integer,
   capacity_kg_per_cycle numeric,
+  monthly_capacity_kg numeric NOT NULL DEFAULT 0,
+  completed_deals_count integer NOT NULL DEFAULT 0,
+  cold_chain_type text NOT NULL DEFAULT 'chilled' CHECK (cold_chain_type IN ('chilled', 'frozen')),
   verification_status public.verification_status NOT NULL DEFAULT 'pending'::verification_status,
   verified_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   verified_at timestamp with time zone,
@@ -344,6 +349,11 @@ CREATE TABLE public.products (
   harvest_from date NOT NULL,
   harvest_to date NOT NULL,
   selling_until date NOT NULL,
+  district text,
+  province text,
+  monthly_capacity_kg numeric,
+  completed_deals_count integer NOT NULL DEFAULT 0,
+  cold_chain_type text NOT NULL DEFAULT 'chilled' CHECK (cold_chain_type IN ('chilled', 'frozen')),
   is_promotion boolean NOT NULL DEFAULT false,
   description text,
   status public.product_status NOT NULL DEFAULT 'draft'::product_status,
@@ -539,6 +549,9 @@ CREATE TABLE public.deals (
   gmv numeric,
   cost_estimate_id uuid REFERENCES public.cost_estimates(id) ON DELETE SET NULL,
   shipping_mode public.shipping_mode,
+  cold_chain_type text NOT NULL DEFAULT 'chilled' CHECK (cold_chain_type IN ('chilled', 'frozen')),
+  district text,
+  province text,
   agreed_at timestamp with time zone,
   harvest_date date,
   ship_date date,
@@ -584,6 +597,8 @@ CREATE TABLE public.crews (
   crew_type public.crew_type NOT NULL,
   home_farm_id uuid REFERENCES public.farms(id) ON DELETE SET NULL,
   leader_phone text,
+  district text,
+  province text,
   headcount smallint NOT NULL,
   can_harvest boolean NOT NULL DEFAULT false,
   can_sort boolean NOT NULL DEFAULT false,
@@ -1033,7 +1048,12 @@ INSERT INTO public.locations (id, level, code, name_th, name_en, region, is_serv
   ('10000000-0000-4000-8000-000000000001', 1, 'chachoengsao', 'ฉะเชิงเทรา', 'Chachoengsao', 'ภาคตะวันออก', true),
   ('10000000-0000-4000-8000-000000000002', 1, 'chonburi', 'ชลบุรี', 'Chonburi', 'ภาคตะวันออก', true),
   ('10000000-0000-4000-8000-000000000003', 1, 'samut_sakhon', 'สมุทรสาคร', 'Samut Sakhon', 'ภาคกลาง', true),
-  ('10000000-0000-4000-8000-000000000004', 1, 'bangkok', 'กรุงเทพมหานคร', 'Bangkok', 'ภาคกลาง', true);
+  ('10000000-0000-4000-8000-000000000004', 1, 'bangkok', 'กรุงเทพมหานคร', 'Bangkok', 'ภาคกลาง', true),
+  ('10000000-0000-4000-8000-000000000005', 1, 'rayong', 'ระยอง', 'Rayong', 'ภาคตะวันออก', true),
+  ('10000000-0000-4000-8000-000000000006', 1, 'nakhon_pathom', 'นครปฐม', 'Nakhon Pathom', 'ภาคกลาง', true),
+  ('10000000-0000-4000-8000-000000000007', 1, 'chiang_mai', 'เชียงใหม่', 'Chiang Mai', 'ภาคเหนือ', true),
+  ('10000000-0000-4000-8000-000000000008', 1, 'khon_kaen', 'ขอนแก่น', 'Khon Kaen', 'ภาคอีสาน', true),
+  ('10000000-0000-4000-8000-000000000009', 1, 'phuket', 'ภูเก็ต', 'Phuket', 'ภาคใต้', true);
 
 -- 5.2 Shrimp Types & Sizes
 INSERT INTO public.shrimp_types (id, code, name_th, name_en, size_unit, apd_applies, is_active, sort_order) VALUES
@@ -1070,10 +1090,10 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('30000000-0000-4000-8000-000000000008', 'super_admin');
 
 -- 5.4 Farms, Verifications, Ponds, Buyer Profiles
-INSERT INTO public.farms (id, owner_id, farm_name, owner_name, phone, line_id, province_id, farm_type, number_of_ponds, capacity_kg_per_cycle, verification_status, verified_at, rating_avg, rating_count, is_sample) VALUES
-  ('40000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'ฟาร์มบางปะกง อควาคัลเจอร์', 'คุณสมชาย ใจดี', '081-456-7890', '@bangpakong_farm', '10000000-0000-4000-8000-000000000001', 'ระบบน้ำหมุนเวียน (GAP)', 6, 12000, 'verified', now(), 4.8, 18, true),
-  ('40000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 'ฟาร์มกุ้งทะเลพนัสนิคม ชลบุรี', 'คุณวิภาดา ทะเลใส', '089-222-3344', '@phanat_shrimp', '10000000-0000-4000-8000-000000000002', 'บ่อดินน้ำเค็ม', 4, 5000, 'pending', null, 4.5, 4, true),
-  ('40000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000001', 'ฟาร์มกุ้งแม่น้ำสมุทรสาคร (เครือข่าย)', 'คุณสมชาย ใจดี', '081-456-7890', '@bangpakong_farm', '10000000-0000-4000-8000-000000000003', 'บ่อกุ้งก้ามกราม', 3, 3500, 'verified', now(), 4.9, 11, true);
+INSERT INTO public.farms (id, owner_id, farm_name, owner_name, phone, line_id, province_id, district, province, farm_type, number_of_ponds, capacity_kg_per_cycle, monthly_capacity_kg, completed_deals_count, cold_chain_type, verification_status, verified_at, rating_avg, rating_count, is_sample) VALUES
+  ('40000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'ฟาร์มบางปะกง อควาคัลเจอร์', 'คุณสมชาย ใจดี', '081-456-7890', '@bangpakong_farm', '10000000-0000-4000-8000-000000000001', 'บางปะกง', 'ฉะเชิงเทรา', 'ระบบน้ำหมุนเวียน (GAP)', 6, 12000, 12000, 28, 'chilled', 'verified', now(), 4.8, 18, true),
+  ('40000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 'ฟาร์มกุ้งทะเลพนัสนิคม ชลบุรี', 'คุณวิภาดา ทะเลใส', '089-222-3344', '@phanat_shrimp', '10000000-0000-4000-8000-000000000002', 'พนัสนิคม', 'ชลบุรี', 'บ่อดินน้ำเค็ม', 4, 5000, 6500, 15, 'chilled', 'pending', null, 4.6, 7, true),
+  ('40000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000001', 'ฟาร์มกุ้งแม่น้ำสมุทรสาคร (เครือข่าย)', 'คุณสมชาย ใจดี', '081-456-7890', '@bangpakong_farm', '10000000-0000-4000-8000-000000000003', 'เมืองสมุทรสาคร', 'สมุทรสาคร', 'บ่อกุ้งก้ามกราม', 3, 3500, 4200, 19, 'chilled', 'verified', now(), 4.9, 11, true);
 
 INSERT INTO public.farm_verifications (farm_id, registration_no, sample_apd_no, id_document_checked, admin_notes) VALUES
   ('40000000-0000-4000-8000-000000000001', '7102000145892', 'APD-69-00142', true, 'ผ่านการตรวจเอกสาร จสค. 13 หลักและมาตรฐานฟาร์ม');
@@ -1093,11 +1113,11 @@ INSERT INTO public.harvest_plans (id, farm_id, pond_id, shrimp_type_id, expected
   ('50000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', '41000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 3000, 45, 55, '2026-12-18', '2026-12-20', 'listed', 'บ่อ 2 (ระบบน้ำหมุนเวียน)', true),
   ('50000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000001', '41000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 1800, 38, 42, '2026-12-12', '2026-12-13', 'listed', 'บ่อ 5 (พร้อมจับรอบเช้า)', true);
 
-INSERT INTO public.products (id, farm_id, harvest_plan_id, shrimp_type_id, shrimp_size_id, size_min, size_max, listing_kind, is_estimate, price_per_kg, available_qty_kg, reserved_qty_kg, min_order_kg, can_split, harvest_from, harvest_to, selling_until, is_promotion, description, status, published_at, is_sample) VALUES
-  ('51000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 45, 55, 'pre_harvest', true, 150, 3000, 1500, 200, true, '2026-12-18', '2026-12-20', '2026-12-20', true, 'กุ้งขาวแวนนาไมเลี้ยงความเค็ม 15 ppt เปลือกแข็ง เนื้อแน่น', 'published', now() - interval '4 hours', true),
-  ('51000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 38, 42, 'pre_harvest', true, 170, 1800, 500, 150, true, '2026-12-12', '2026-12-13', '2026-12-13', false, 'กุ้งไซส์ใหญ่คัดพิเศษ เหมาะสำหรับโรงแรมและร้านอาหาร', 'published', now() - interval '20 hours', true),
-  ('51000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000002', null, '20000000-0000-4000-8000-000000000003', '21000000-0000-4000-8000-000000000003', 20, 25, 'ready_stock', false, 315, 600, 0, 100, true, '2026-12-07', '2026-12-08', '2026-12-08', false, 'กุ้งกุลาดำลายชัด สดพร้อมน็อกน้ำแข็งส่งทันที', 'published', now() - interval '18 hours', true),
-  ('51000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000003', null, '20000000-0000-4000-8000-000000000002', '21000000-0000-4000-8000-000000000004', 12, 15, 'pre_harvest', true, 365, 900, 200, 80, true, '2026-12-11', '2026-12-12', '2026-12-12', false, 'กุ้งก้ามกรามมันแก้วคัดไซส์ พร้อมส่งห้องเย็น', 'published', now() - interval '24 hours', true);
+INSERT INTO public.products (id, farm_id, harvest_plan_id, shrimp_type_id, shrimp_size_id, size_min, size_max, listing_kind, is_estimate, price_per_kg, available_qty_kg, reserved_qty_kg, min_order_kg, can_split, harvest_from, harvest_to, selling_until, district, province, monthly_capacity_kg, completed_deals_count, cold_chain_type, is_promotion, description, status, published_at, is_sample) VALUES
+  ('51000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 45, 55, 'pre_harvest', true, 150, 3000, 1500, 200, true, '2026-12-18', '2026-12-20', '2026-12-20', 'บางปะกง', 'ฉะเชิงเทรา', 12000, 28, 'chilled', true, 'กุ้งขาวแวนนาไมเลี้ยงความเค็ม 15 ppt เปลือกแข็ง เนื้อแน่น', 'published', now() - interval '4 hours', true),
+  ('51000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 38, 42, 'pre_harvest', true, 170, 1800, 500, 150, true, '2026-12-12', '2026-12-13', '2026-12-13', 'บางปะกง', 'ฉะเชิงเทรา', 12000, 28, 'chilled', false, 'กุ้งไซส์ใหญ่คัดพิเศษ เหมาะสำหรับโรงแรมและร้านอาหาร', 'published', now() - interval '20 hours', true),
+  ('51000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000002', null, '20000000-0000-4000-8000-000000000003', '21000000-0000-4000-8000-000000000003', 20, 25, 'ready_stock', false, 315, 600, 0, 100, true, '2026-12-07', '2026-12-08', '2026-12-08', 'พนัสนิคม', 'ชลบุรี', 6500, 15, 'chilled', false, 'กุ้งกุลาดำลายชัด สดพร้อมน็อกน้ำแข็งส่งทันที', 'published', now() - interval '18 hours', true),
+  ('51000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000003', null, '20000000-0000-4000-8000-000000000002', '21000000-0000-4000-8000-000000000004', 12, 15, 'pre_harvest', true, 365, 900, 200, 80, true, '2026-12-11', '2026-12-12', '2026-12-12', 'เมืองสมุทรสาคร', 'สมุทรสาคร', 4200, 19, 'chilled', false, 'กุ้งก้ามกรามมันแก้วคัดไซส์ พร้อมส่งห้องเย็น', 'published', now() - interval '24 hours', true);
 
 INSERT INTO public.product_images (product_id, storage_path, sort_order) VALUES
   ('51000000-0000-4000-8000-000000000001', 'assets/shrimp-a1.png', 0),
@@ -1110,13 +1130,13 @@ INSERT INTO public.rfq_requests (id, buyer_id, farm_id, product_id, shrimp_type_
   ('60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000001', '51000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 45, 55, 1500, '2026-12-19', '10000000-0000-4000-8000-000000000004', 'converted', true),
   ('60000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000001', '51000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 38, 42, 500, '2026-12-12', '10000000-0000-4000-8000-000000000004', 'converted', true);
 
-INSERT INTO public.deals (id, rfq_id, buyer_id, farm_id, product_id, shrimp_type_id, qty_kg, price_per_kg, gmv, shipping_mode, agreed_at, harvest_date, status, is_sample) VALUES
-  ('61000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000001', '51000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 1500, 150, 225000, 'partner_truck', now(), '2026-12-19', 'confirmed', true),
-  ('61000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000001', '51000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 500, 170, 85000, 'partner_truck', now(), '2026-12-12', 'delivered', true);
+INSERT INTO public.deals (id, rfq_id, buyer_id, farm_id, product_id, shrimp_type_id, qty_kg, price_per_kg, gmv, shipping_mode, cold_chain_type, district, province, agreed_at, harvest_date, status, is_sample) VALUES
+  ('61000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000001', '51000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 1500, 150, 225000, 'partner_truck', 'chilled', 'บางปะกง', 'ฉะเชิงเทรา', now(), '2026-12-19', 'confirmed', true),
+  ('61000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000001', '51000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 500, 170, 85000, 'partner_truck', 'chilled', 'บางปะกง', 'ฉะเชิงเทรา', now(), '2026-12-12', 'delivered', true);
 
 -- 5.7 Crews & Crew Bookings
-INSERT INTO public.crews (id, leader_user_id, name, crew_type, leader_phone, headcount, can_harvest, can_sort, can_pack, has_equipment, rate_type, rate_min, rate_max, rating_avg, rating_count, verification_status, is_sample) VALUES
-  ('70000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000005', 'ทีมจับกุ้งบางปะกงมืออาชีพ', 'hired_team', '084-555-6677', 12, true, true, true, true, 'per_round', 5000, 7500, 4.9, 15, 'verified', true);
+INSERT INTO public.crews (id, leader_user_id, name, crew_type, leader_phone, district, province, headcount, can_harvest, can_sort, can_pack, has_equipment, rate_type, rate_min, rate_max, rating_avg, rating_count, verification_status, is_sample) VALUES
+  ('70000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000005', 'ทีมจับกุ้งบางปะกงมืออาชีพ', 'hired_team', '084-555-6677', 'บางปะกง', 'ฉะเชิงเทรา', 12, true, true, true, true, 'per_round', 5000, 7500, 4.9, 15, 'verified', true);
 
 INSERT INTO public.crew_service_areas (crew_id, location_id) VALUES
   ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001'),

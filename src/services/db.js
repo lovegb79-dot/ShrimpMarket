@@ -28,6 +28,9 @@ import {
   setBuyerProTier,
   updateReferencePrice,
   updateSystemSettings,
+  updateFarmProfile,
+  submitWorkerApplication,
+  searchCrews,
 } from '../core/workflow.js';
 import { getSupabaseClient } from './supabaseClient.js';
 
@@ -45,6 +48,11 @@ const LOCATION_CODE_TO_UUID = {
   chonburi: '10000000-0000-4000-8000-000000000002',
   samut_sakhon: '10000000-0000-4000-8000-000000000003',
   bangkok: '10000000-0000-4000-8000-000000000004',
+  rayong: '10000000-0000-4000-8000-000000000005',
+  nakhon_pathom: '10000000-0000-4000-8000-000000000006',
+  chiang_mai: '10000000-0000-4000-8000-000000000007',
+  khon_kaen: '10000000-0000-4000-8000-000000000008',
+  phuket: '10000000-0000-4000-8000-000000000009',
 };
 const UUID_TO_LOCATION_CODE = Object.fromEntries(
   Object.entries(LOCATION_CODE_TO_UUID).map(([k, v]) => [v, k]),
@@ -198,6 +206,12 @@ function mapProductFromDb(r) {
     farmerName: farm.farm_name || 'ฟาร์มสมาชิก ShrimpMarket',
     farmerVerified: farm.verification_status === 'verified',
     provinceId: UUID_TO_LOCATION_CODE[farm.province_id] || 'chachoengsao',
+    district: r.district || farm.district || 'บางปะกง',
+    province: r.province || farm.province || 'ฉะเชิงเทรา',
+    monthlyCapacityKg: Number(r.monthly_capacity_kg ?? farm.monthly_capacity_kg ?? 5000),
+    completedDealsCount: Number(r.completed_deals_count ?? farm.completed_deals_count ?? 0),
+    ratingAvg: Number(farm.rating_avg ?? 4.7),
+    coldChainType: r.cold_chain_type === 'frozen' ? 'frozen' : (farm.cold_chain_type === 'frozen' ? 'frozen' : 'chilled'),
     pondName: r.harvest_plans?.notes || 'บ่อเลี้ยงมาตรฐาน',
     listingType: r.listing_kind || 'pre_harvest',
     speciesId: species.code || UUID_TO_SPECIES_CODE[r.shrimp_type_id] || 'whiteleg',
@@ -243,6 +257,11 @@ function mapProductToDb(l) {
     harvest_from: l.harvestDateStart || new Date().toISOString().slice(0, 10),
     harvest_to: l.harvestDateEnd || l.harvestDateStart || new Date().toISOString().slice(0, 10),
     selling_until: l.harvestDateEnd || l.harvestDateStart || new Date().toISOString().slice(0, 10),
+    district: l.district || null,
+    province: l.province || null,
+    monthly_capacity_kg: l.monthlyCapacityKg != null ? Number(l.monthlyCapacityKg) : null,
+    completed_deals_count: Number(l.completedDealsCount || 0),
+    cold_chain_type: l.coldChainType === 'frozen' ? 'frozen' : 'chilled',
     is_promotion: Boolean(l.isPromo),
     description: l.notes || '',
     status: PRODUCT_STATUS_TO_DB[l.status] || 'published',
@@ -276,12 +295,15 @@ function mapDealFromDb(r) {
     buyerTier: r.buyer_id === USER_LOCAL_TO_UUID.u_buyer_pro ? 'pro' : 'free',
     buyerPhone: buyer.phone || '082-999-8877',
     originProvinceId: UUID_TO_LOCATION_CODE[farm.province_id] || 'chachoengsao',
+    district: r.district || farm.district || '',
+    province: r.province || farm.province || '',
     destinationProvinceId: UUID_TO_LOCATION_CODE[rfq.delivery_province_id] || 'bangkok',
     volumeKg: qtyKg,
     quotedPricePerKg: pricePerKg,
     estimatedLandedLow: Number((pricePerKg * 1.14).toFixed(2)),
     estimatedLandedHigh: Number((pricePerKg * 1.22).toFixed(2)),
     transportMode: SHIPPING_MODE_FROM_DB[r.shipping_mode] || 'cold_truck',
+    coldChainType: r.cold_chain_type === 'frozen' ? 'frozen' : 'chilled',
     transporterName: quote?.shipping_providers?.name || 'รถห้องเย็นพันธมิตร',
     transportQuoteBaht: Number(quote?.transport_cost || 0),
     status: DEAL_STATUS_FROM_DB[r.status] || 'RFQ_Sent',
@@ -325,6 +347,9 @@ function mapDealToDb(d) {
     price_per_kg: pricePerKg,
     gmv: Number((qtyKg * pricePerKg).toFixed(2)),
     shipping_mode: SHIPPING_MODE_TO_DB[d.transportMode] || 'partner_truck',
+    cold_chain_type: d.coldChainType === 'frozen' ? 'frozen' : 'chilled',
+    district: d.district || null,
+    province: d.province || null,
     delivered_qty_kg: d.actualReceivedKg ?? d.actualWeighedKg ?? null,
     apd_no: d.apdNumber || null,
     status: DEAL_STATUS_TO_DB[d.status] || 'pending_response',
@@ -365,11 +390,11 @@ export async function syncFromSupabase() {
     const [productsRes, dealsRes, bookingsRes] = await Promise.all([
       client
         .from('products')
-        .select('*, farms(farm_name, owner_id, province_id, verification_status), shrimp_types(code, name_th), shrimp_sizes(label), product_images(storage_path, sort_order), harvest_plans(notes, actual_qty_kg)')
+        .select('*, farms(farm_name, owner_id, province_id, district, province, monthly_capacity_kg, completed_deals_count, rating_avg, cold_chain_type, verification_status), shrimp_types(code, name_th), shrimp_sizes(label), product_images(storage_path, sort_order), harvest_plans(notes, actual_qty_kg)')
         .order('created_at', { ascending: false }),
       client
         .from('deals')
-        .select('*, farms(farm_name, owner_id, province_id, phone, line_id), buyer:users!deals_buyer_id_fkey(display_name, phone), shrimp_types(code), rfq_requests(size_min, size_max, delivery_province_id), deal_status_history(from_status, to_status, changed_by, reason, changed_at), shipping_quotes(transport_cost, est_travel_hours, shipping_providers(name))')
+        .select('*, farms(farm_name, owner_id, province_id, district, province, phone, line_id), buyer:users!deals_buyer_id_fkey(display_name, phone), shrimp_types(code), rfq_requests(size_min, size_max, delivery_province_id), deal_status_history(from_status, to_status, changed_by, reason, changed_at), shipping_quotes(transport_cost, est_travel_hours, shipping_providers(name))')
         .order('created_at', { ascending: false }),
       client
         .from('crew_bookings')
@@ -851,4 +876,130 @@ export function getReferencePrices() {
 
 export function getDeals() {
   return getState().deals;
+}
+
+export function getCrewsInDb(filters = {}) {
+  return searchCrews(getState(), filters);
+}
+
+/**
+ * อัปเดตข้อมูลโปรไฟล์ฟาร์ม (ชื่อฟาร์ม, อำเภอ, จังหวัด, กำลังการผลิต/เดือน, APD, ประเภทขนส่ง)
+ * บันทึกลง local store (พร้อมซิงก์ล็อตของฟาร์ม) และ dual-write ไปยัง Supabase (`farms`, `farm_verifications`, `products`)
+ */
+export function updateFarmProfileInDb(farmerUser, patch = {}) {
+  const res = updateFarmProfile(farmerUser, patch);
+  if (res.ok && res.user) {
+    const farm = res.farm || res.user;
+    const client = getSupabaseClient();
+    if (client) {
+      const ownerId = farm.id || farmerUser?.id || 'u_farmer_01';
+      const farmUuid = FARM_OWNER_TO_UUID[ownerId] || ensureUuid(`farm_${ownerId}`);
+      const ownerUuid = ensureUuid(ownerId, USER_LOCAL_TO_UUID);
+      const provUuid = LOCATION_CODE_TO_UUID[farm.provinceId] || LOCATION_CODE_TO_UUID.chachoengsao;
+      const nowIso = new Date().toISOString();
+
+      client.from('farms').upsert([{
+        id: farmUuid,
+        owner_id: ownerUuid,
+        farm_name: farm.name,
+        owner_name: farm.contactName || farm.name,
+        phone: farm.phone || null,
+        line_id: farm.lineId || null,
+        province_id: provUuid,
+        district: farm.district || null,
+        province: farm.province || null,
+        monthly_capacity_kg: Number(farm.monthlyCapacityKg || 0),
+        completed_deals_count: Number(farm.completedDealsCount || 0),
+        cold_chain_type: farm.coldChainType === 'frozen' ? 'frozen' : 'chilled',
+        updated_at: nowIso,
+      }]).then(() => {
+        if (farm.apdSubmission && (farm.apdSubmission.jorsorkor13 || farm.apdSubmission.sampleApdNo)) {
+          client.from('farm_verifications').upsert([{
+            farm_id: farmUuid,
+            registration_no: farm.apdSubmission.jorsorkor13 || null,
+            sample_apd_no: farm.apdSubmission.sampleApdNo || null,
+          }]).then(() => {}).catch(() => {});
+        }
+        client.from('products')
+          .update({
+            district: farm.district || null,
+            province: farm.province || null,
+            monthly_capacity_kg: Number(farm.monthlyCapacityKg || 0),
+            updated_at: nowIso,
+          })
+          .eq('farm_id', farmUuid)
+          .then(() => {}).catch(() => {});
+      }).catch(() => {});
+
+      logAdminEventToSupabase(
+        ownerId,
+        'UPDATE_FARM_PROFILE',
+        'farms',
+        `${farm.name} (${farm.district || '-'}, ${farm.province || '-'}) capacity=${farm.monthlyCapacityKg || 0}kg/mo`,
+      );
+    }
+  }
+  return res;
+}
+
+/**
+ * รับสมัครทีมแรงงานจับ-คัด-แพ็กใหม่ และบันทึกลงตาราง `crews` + `crew_service_areas` ใน Supabase ทันที
+ */
+export function submitWorkerApplicationInDb(payload = {}) {
+  const res = submitWorkerApplication(payload);
+  if (res.ok && res.crew) {
+    const c = res.crew;
+    const client = getSupabaseClient();
+    if (client) {
+      const crewUuid = ensureUuid(c.id, CREW_LOCAL_TO_UUID);
+      const provUuid = LOCATION_CODE_TO_UUID[c.provinceId] || LOCATION_CODE_TO_UUID.chachoengsao;
+      const skillsArr = Array.isArray(c.skills) ? c.skills : [];
+      const skillText = skillsArr.join(' ').toLowerCase();
+      const canHarvest = skillText.includes('จับ') || skillText.includes('harvest') || skillText.includes('catch');
+      const canSort = skillText.includes('คัด') || skillText.includes('sort');
+      const canPack = skillText.includes('แพ็ก') || skillText.includes('pack');
+      const dbRateType = c.rateType === 'daily'
+        ? 'daily_per_person'
+        : c.rateType === 'per_kg'
+          ? 'per_kg'
+          : 'per_round';
+      const rateNum = Number(c.rateAmount || 0);
+      const primaryDistrict = c.district || (Array.isArray(c.districts) && c.districts[0]) || null;
+
+      client.from('crews').upsert([{
+        id: crewUuid,
+        name: c.teamName,
+        crew_type: 'hired_team',
+        leader_phone: c.phone || null,
+        district: primaryDistrict,
+        province: c.province || null,
+        headcount: Math.max(1, Number(c.headcount || 1)),
+        can_harvest: canHarvest,
+        can_sort: canSort,
+        can_pack: canPack,
+        has_equipment: Boolean(c.equipment),
+        rate_type: dbRateType,
+        rate_min: rateNum,
+        rate_max: rateNum,
+        verification_status: 'pending',
+        is_sample: false,
+        updated_at: new Date().toISOString(),
+      }]).then(() => {
+        client.from('crew_service_areas').upsert([{
+          crew_id: crewUuid,
+          location_id: provUuid,
+        }]).then(() => {}).catch(() => {});
+
+        client.from('notifications').insert([{
+          user_id: USER_LOCAL_TO_UUID.u_admin_01,
+          type: 'worker_application',
+          title: `สมัครทีมแรงงานใหม่: ${c.teamName}`,
+          body: `${c.leaderName} (${c.headcount} คน) พื้นที่ ${primaryDistrict || '-'} ${c.province || c.provinceId}`,
+          link_path: '#crews',
+          channel: 'in_app',
+        }]).then(() => {}).catch(() => {});
+      }).catch(() => {});
+    }
+  }
+  return res;
 }

@@ -1,8 +1,10 @@
 /**
  * ShrimpMarket — ตัวควบคุมหลักของแอปพลิเคชัน (Application Controller)
- * - Public Marketplace First: เปิดมาเป็นตลาดกลางซื้อขายกุ้งออนไลน์ 5 แท็บทันที (ตลาดล็อตกุ้ง, คำนวณต้นทุน, ทีมคนงาน, ขนส่ง, ราคากลาง)
+ * - Public Marketplace First: หน้าตลาดกลางซื้อขายกุ้งสด + ข้อมูลความน่าเชื่อถือฟาร์ม + กราฟ/ตารางราคากลางกระทรวงพาณิชย์ + สมัครงานทีมจับ-คัด-แพ็ก
  * - แยกช่องทางเข้าสู่ระบบผู้ใช้ทั่วไป (รหัสผ่าน >= 6 ตัวอักษร + Quick Login 4 บทบาท) กับ Admin Portal (/admin-login บังคับ Email+Password 8-10 ตัวอักษร ล็อก 5 นาทีเมื่อผิด 3 ครั้ง)
- * - เชื่อมต่อ Supabase Real-time Database และใช้ Vector SVG Icons เท่านั้น (ห้ามใช้ Emoji, ไม่มีตะกร้าสินค้า/ชำระเงิน)
+ * - รองรับระบบขนส่งห้องเย็น 2 แบบ (แช่เย็น 2–8°C และแช่แข็ง -18°C), แก้ไขโปรไฟล์ฟาร์มจริง, ค้นหาคนงานแยกทักษะ/อำเภอ/จังหวัด และสมัครงานทีมคนงานบันทึกลง DB ทันที
+ * - ไม่มีระบบตัดบัตร/ชำระเงินออนไลน์ในเว็บ (ใช้ LINE OA / โทรศัพท์ และแจ้งอัปเกรดนอกระบบ)
+ * - ใช้ Vector SVG Icons เท่านั้น (ห้ามใช้ Emoji เด็ดขาด)
  */
 
 import { getState, buildCsv } from '../core/store.js';
@@ -33,11 +35,12 @@ import {
   saveHarvestWeighing,
   saveTransportQuote,
   saveDealReview,
-  payBuyerProInDb,
   saveFarmApproval,
   saveBuyerProTier,
   saveReferencePrice,
   saveSystemSettings,
+  updateFarmProfileInDb,
+  submitWorkerApplicationInDb,
   syncFromSupabase,
   subscribeToRealtimeChanges,
 } from '../services/db.js';
@@ -48,27 +51,37 @@ import { buildAssistantReply, renderChatbotWidget } from './chatbot.js';
 
 const uiState = {
   heroSlideIdx: 0,
-  publicFilters: { speciesId: 'all', provinceId: 'all', sizeBand: 'all', listingType: 'all', verifiedOnly: false, search: '' },
+  publicFilters: {
+    speciesId: 'all',
+    provinceId: 'all',
+    sizeBand: 'all',
+    listingType: 'all',
+    coldChainType: 'all',
+    verifiedOnly: false,
+    search: '',
+  },
   priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' },
   selectedLotId: null,
   orderDraft: {},
-  proPayMethod: 'promptpay',
+  crewFilters: { task: 'all', provinceId: 'all', district: '' },
+  selectedBookingCrewId: '',
   chat: {
     open: false,
     messages: [
       {
         sender: 'bot',
-        text: 'สวัสดีครับ ผู้ช่วย ShrimpMarket ยินดีให้บริการ สอบถามเรื่องไซซ์กุ้ง ราคากลางกระทรวงพาณิชย์ หรือวิธีคำนวณต้นทุนถึงมือได้เลยครับ',
+        text: 'สวัสดีครับ ผู้ช่วย ShrimpMarket ยินดีให้บริการ สอบถามเรื่องไซซ์กุ้ง ราคากลางกระทรวงพาณิชย์ ขนส่งแช่เย็น/แช่แข็ง หรือวิธีสมัครงานทีมจับ-คัด-แพ็กได้เลยครับ',
       },
     ],
   },
   activeTab: null,
-  filters: { speciesId: 'all', provinceId: 'all', search: '' },
+  filters: { speciesId: 'all', provinceId: 'all', coldChainType: 'all', search: '' },
   calc: {
     weightKg: 1000,
     farmPricePerKg: 150,
     originProvinceId: 'chachoengsao',
     destinationProvinceId: 'bangkok',
+    coldChainType: 'chilled',
     catchingMode: 'pond_lump',
     hasOwnWorkers: false,
     iceMode: 'range_brd',
@@ -140,7 +153,7 @@ export function renderApp() {
   const state = getState();
   const user = getCurrentSessionUser();
 
-  // หน้าสาธารณะก่อนเข้าสู่ระบบ (3 จังหวัดนำร่อง + กราฟราคาย้อนหลัง + ผู้ช่วยแชตบอทขนาดย่อ)
+  // หน้าสาธารณะก่อนเข้าสู่ระบบ
   if (!user) {
     root.innerHTML = renderLandingPage(state, uiState) + renderChatbotWidget(uiState.chat);
     startHeroMotionTimer();
@@ -285,7 +298,7 @@ function openAuthModal(defaultTab = 'login') {
         </div>
         <div class="demo-grid">
           <button type="button" class="demo-btn" data-demo-login="u_farmer_01">Farmer (เกษตรกร)<span>ฟาร์มบางปะกง</span></button>
-          <button type="button" class="demo-btn" data-demo-login="u_buyer_free">Buyer (ผู้ซื้อ / ทดลองสมัคร Pro)<span>ร้านอาหารริมทะเล</span></button>
+          <button type="button" class="demo-btn" data-demo-login="u_buyer_free">Buyer (ผู้ซื้อ)<span>ร้านอาหารริมทะเล</span></button>
           <button type="button" class="demo-btn" data-demo-login="u_crew_01">Crew Leader (ทีมคนงาน)<span>ทีมจับกุ้งบางปะกง</span></button>
           <button type="button" class="demo-btn" data-demo-login="u_transport_01">Transport (ขนส่งห้องเย็น)<span>อีสเทิร์น โคลด์เชน</span></button>
         </div>
@@ -326,8 +339,112 @@ function openAuthModal(defaultTab = 'login') {
 }
 
 /**
+ * เปิดหน้าต่างสมัครงานทีมคนงานจับ-คัด-แพ็ก (บันทึกลง state.crews และ Supabase ทันที)
+ */
+function openWorkerApplyModal() {
+  const state = getState();
+  const provOpts = state.provinces.map((p) => `<option value="${p.id}">${p.nameTh}</option>`).join('');
+
+  const html = `
+    <div class="alert alert--info" style="margin-bottom:14px;">
+      ลงทะเบียนทีมคนงานระดับทีมตามมาตรฐาน PDPA เมื่อส่งใบสมัคร ข้อมูลทีมจะถูกบันทึกลงฐานข้อมูลเพื่อให้ฟาร์มค้นหาและจองงานได้ทันที
+    </div>
+    <form id="workerApplicationForm">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="waTeamName">ชื่อทีมคนงาน</label>
+          <input id="waTeamName" class="form-control" placeholder="เช่น ทีมจับกุ้งพานทอง มืออาชีพ" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="waLeaderName">ชื่อหัวหน้าทีม</label>
+          <input id="waLeaderName" class="form-control" placeholder="เช่น หัวหน้าทีม สมปอง" required />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="waPhone">เบอร์โทรติดต่อหัวหน้าทีม</label>
+          <input id="waPhone" class="form-control" placeholder="08x-xxx-xxxx" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="waHeadcount">จำนวนสมาชิกในทีม (คน)</label>
+          <input id="waHeadcount" class="form-control" type="number" min="1" max="50" value="6" required />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="waProvinceId">จังหวัดที่รับงานหลัก</label>
+          <select id="waProvinceId" class="form-control">${provOpts}</select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="waDistrict">อำเภอที่รับงาน (คั่นด้วยลูกน้ำได้)</label>
+          <input id="waDistrict" class="form-control" placeholder="เช่น บางปะกง, บ้านโพธิ์" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ประเภทงานที่รับทำ (เลือกได้มากกว่า 1 อย่าง)</label>
+        <div style="display:flex; flex-wrap:wrap; gap:14px; padding:10px 12px; background:var(--surface-soft, #F8FAFC); border-radius:var(--radius-sm); border:1px solid var(--border-subtle);">
+          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" name="waSkills" value="จับกุ้ง" checked /> <span>จับกุ้ง (Catching)</span></label>
+          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" name="waSkills" value="คัดไซซ์" checked /> <span>คัดไซซ์ (Sorting)</span></label>
+          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" name="waSkills" value="แพ็กสินค้า" checked /> <span>แพ็กสินค้า (Packing)</span></label>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="waRateType">รูปแบบการคิดค่าแรง</label>
+          <select id="waRateType" class="form-control">
+            <option value="pond_lump">เหมาบ่อ (บาท/รอบ)</option>
+            <option value="daily">รายวัน (บาท/คน/วัน)</option>
+            <option value="per_kg">ตามน้ำหนัก (บาท/กก.)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="waRateAmount">อัตราค่าแรงอ้างอิง (บาท)</label>
+          <input id="waRateAmount" class="form-control" type="number" min="1" value="5000" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="waEquipment">อุปกรณ์ที่มี (ไม่บังคับ)</label>
+        <input id="waEquipment" class="form-control" placeholder="เช่น อวนลาก ตาชั่งดิจิทัล ถังน็อกน้ำแข็ง" />
+      </div>
+      <div class="action-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn--outline" data-action="close-modal">ยกเลิก</button>
+        <button type="submit" class="btn btn--coral">${icon('user-plus', 16)} <span>ส่งใบสมัครทีมคนงาน</span></button>
+      </div>
+    </form>
+  `;
+
+  openModal('สมัครงานทีมจับ-คัด-แพ็ก (ShrimpMarket Crew Network)', html);
+}
+
+/**
+ * เปิดหน้าต่างติดต่อ Admin ผ่าน LINE OA / โทรศัพท์ (สำหรับอัปเกรด Pro นอกระบบ)
+ */
+function openAdminLineModal() {
+  const user = getCurrentSessionUser();
+  const text = [
+    'แจ้งความประสงค์อัปเกรดสมาชิก Buyer Pro (ShrimpMarket)',
+    `ชื่อผู้ซื้อ: ${user?.name || '-'}`,
+    `บัญชี: ${user?.id || '-'}`,
+    'ต้องการยืนยันเปิดสิทธิ์ Buyer Pro นอกระบบผ่านทีมแอดมิน',
+  ].join('\n');
+
+  openModal(
+    'ติดต่อทีมแอดมินทาง LINE OA หรือ โทรศัพท์',
+    `
+      <div class="alert alert--info">
+        แพลตฟอร์มไม่มีระบบตัดบัตรหรือรับชำระเงินออนไลน์ในเว็บ คัดลอกข้อความด้านล่างส่งให้ทีมแอดมินทาง <strong>LINE OA: @shrimpmarket_oa</strong> หรือโทร <strong>02-000-1122</strong> เพื่อยืนยันเปิดสิทธิ์ Buyer Pro
+      </div>
+      <div class="form-group"><label class="form-label">ข้อความแจ้งอัปเกรดอัตโนมัติ</label><textarea id="lineCopyTextarea" class="form-control" rows="5" readonly>${text}</textarea></div>
+      <div class="action-row">
+        <button type="button" class="btn btn--line" id="copyLineMsgBtn">${icon('message-square', 16)} <span>คัดลอกข้อความส่ง LINE OA</span></button>
+        <a class="btn btn--primary" href="tel:020001122">${icon('phone', 16)} <span>โทร 02-000-1122</span></a>
+      </div>
+    `
+  );
+}
+
+/**
  * เปิดหน้าต่างเข้าสู่ระบบเฉพาะผู้ดูแลระบบ (Admin & Super Admin Portal)
- * บังคับล็อกอินด้วย Email และ Password เท่านั้น ไม่มีปุ่มเข้าสู่ระบบด่วน
  */
 function openAdminLoginModal() {
   const html = `
@@ -385,6 +502,7 @@ function openRfqModal(lotId) {
   const sp = getSpecies(lot.speciesId);
   const avail = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
   const provOpts = state.provinces.map((p) => `<option value="${p.id}" ${p.id === user.provinceId ? 'selected' : ''}>${p.nameTh}</option>`).join('');
+  const defaultCold = lot.coldChainType === 'frozen' ? 'frozen' : 'chilled';
 
   openModal(
     `ขอใบเสนอราคา (RFQ) — ${lot.farmerName}`,
@@ -395,7 +513,16 @@ function openRfqModal(lotId) {
       <form id="rfqSubmitForm" data-lot-id="${lot.id}">
         <div class="form-group"><label class="form-label">ปริมาณที่ขอราคา (กก. — ขั้นต่ำ ${lot.moqKg} กก.)</label><input id="rfqVolumeKg" class="form-control" type="number" min="${lot.moqKg}" max="${avail}" value="${Math.min(avail, Math.max(lot.moqKg, 500))}" required /></div>
         <div class="form-group"><label class="form-label">จังหวัดปลายทาง</label><select id="rfqDestProv" class="form-control">${provOpts}</select></div>
-        <div class="form-group"><label class="form-label">วิธีขนส่งที่ต้องการคำนวณแนบ RFQ</label><select id="rfqTransportMode" class="form-control"><option value="cold_truck">รถห้องเย็นเหมา/รวมเที่ยว</option><option value="chilled_parcel">พัสดุแช่เย็นตามน้ำหนัก</option><option value="farm_own">รถฟาร์มส่งเอง</option></select></div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="rfqColdChainType">ประเภทห้องเย็น</label>
+            <select id="rfqColdChainType" class="form-control">
+              <option value="chilled" ${defaultCold === 'chilled' ? 'selected' : ''}>แช่เย็น (2–8°C)</option>
+              <option value="frozen" ${defaultCold === 'frozen' ? 'selected' : ''}>แช่แข็ง (-18°C ส่งระยะไกล)</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">วิธีขนส่งที่ต้องการคำนวณแนบ RFQ</label><select id="rfqTransportMode" class="form-control"><option value="cold_truck">รถห้องเย็นเหมา/รวมเที่ยว</option><option value="chilled_parcel">พัสดุแช่เย็นตามน้ำหนัก</option><option value="farm_own">รถฟาร์มส่งเอง</option></select></div>
+        </div>
         <div class="form-group"><label class="form-label">หมายเหตุถึงฟาร์ม</label><input id="rfqNote" class="form-control" placeholder="เช่น ต้องการรับช่วงเช้า 06:00 น." /></div>
         <div class="action-row" style="justify-content:flex-end;">
           <button type="button" class="btn btn--outline" data-action="close-modal">ยกเลิก</button>
@@ -412,7 +539,7 @@ function openLineContactModal(dealOrLot) {
   openModal(
     'ติดต่อฟาร์มผ่าน LINE OA หรือ โทรศัพท์',
     `
-      <div class="alert alert--info">การเจรจาและการชำระเงินเกิดนอกระบบ คัดลอกข้อความสรุปรายการด้านล่างเพื่อส่งให้ฟาร์มทาง LINE ได้ทันที</div>
+      <div class="alert alert--info">การเจรจาและการชำระเงินเกิดนอกระบบ (ไม่มีระบบตัดบัตรออนไลน์ในเว็บ) คัดลอกข้อความสรุปรายการด้านล่างเพื่อส่งให้ฟาร์มทาง LINE ได้ทันที</div>
       <div class="form-group"><label class="form-label">ข้อความสรุปอัตโนมัติ</label><textarea id="lineCopyTextarea" class="form-control" rows="7" readonly>${text}</textarea></div>
       <div class="action-row">
         <button type="button" class="btn btn--line" id="copyLineMsgBtn">${icon('message-square', 16)} <span>คัดลอกข้อความส่ง LINE</span></button>
@@ -427,12 +554,13 @@ function openReceiveModal(dealId) {
   const deal = state.deals.find((d) => d.id === dealId);
   if (!deal) return;
   const sp = getSpecies(deal.speciesId);
+  const isFrozen = deal.coldChainType === 'frozen';
   openModal(
     `ตรวจรับสินค้าปลายทางและปิดดีล (${deal.id})`,
     `
       <form id="receiveDealForm" data-deal-id="${deal.id}">
         <div class="form-group"><label class="form-label">น้ำหนักรับจริงปลายทาง (กก.) — ยอดส่ง ${deal.actualWeighedKg || deal.volumeKg} กก.</label><input id="recWeightKg" class="form-control" type="number" step="0.5" value="${Math.round((deal.actualWeighedKg || deal.volumeKg) * 0.98)}" required /></div>
-        <div class="form-group"><label class="form-label">อุณหภูมิที่ตรวจวัด (°C, เกณฑ์ 2–8°C)</label><input id="recTempC" class="form-control" type="number" step="0.1" value="${deal.recordedTempC ?? 3.4}" required /></div>
+        <div class="form-group"><label class="form-label">อุณหภูมิที่ตรวจวัด (°C, เกณฑ์ ${isFrozen ? 'แช่แข็ง <= -18°C' : 'แช่เย็น 2–8°C'})</label><input id="recTempC" class="form-control" type="number" step="0.1" value="${deal.recordedTempC ?? (isFrozen ? -18 : 3.4)}" required /></div>
         <div class="form-group"><label class="form-label">เลขที่เอกสาร APD${sp.isMarine ? ' (บังคับสำหรับกุ้งทะเล BR-19)' : ' (ถ้ามี)'}</label><input id="recApdNumber" class="form-control" placeholder="เช่น APD-69-008812" ${sp.isMarine && state.systemSettings.apdMandatoryEnabled ? 'required' : ''} /></div>
         <div class="action-row" style="justify-content:flex-end;">
           <button type="button" class="btn btn--outline" data-action="close-modal">ยกเลิก</button>
@@ -479,7 +607,7 @@ function syncCalculatorFromForm() {
     transportMode: document.getElementById('calcTransportMode')?.value || 'cold_truck',
     farmOwnTransportCost: Number(document.getElementById('calcFarmOwnFee')?.value || 0),
     otherCost: Number(document.getElementById('calcOtherCost')?.value || 0),
-    tempC: document.getElementById('calcTempC')?.value ?? 3.5,
+    tempC: document.getElementById('calcTempC')?.value ?? (uiState.calc.coldChainType === 'frozen' ? -18 : 3.5),
   };
 }
 
@@ -528,7 +656,7 @@ function bindEvents() {
 
     const actionEl = e.target.closest('[data-action]');
     if (!actionEl) {
-      if (e.target.id === 'copyLineMsgBtn') {
+      if (e.target.id === 'copyLineMsgBtn' || e.target.closest('#copyLineMsgBtn')) {
         const ta = document.getElementById('lineCopyTextarea');
         if (ta) {
           ta.select();
@@ -545,6 +673,10 @@ function bindEvents() {
 
     if (action === 'open-auth') {
       openAuthModal(actionEl.dataset.authTab || 'login');
+    } else if (action === 'open-worker-apply') {
+      openWorkerApplyModal();
+    } else if (action === 'contact-admin-line') {
+      openAdminLineModal();
     } else if (action === 'close-modal') {
       closeModal();
     } else if (action === 'logout') {
@@ -562,7 +694,28 @@ function bindEvents() {
       const target = document.getElementById('pilot-lots');
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (action === 'pub-reset-filters') {
-      uiState.publicFilters = { speciesId: 'all', provinceId: 'all', sizeBand: 'all', listingType: 'all', verifiedOnly: false, search: '' };
+      uiState.publicFilters = {
+        speciesId: 'all',
+        provinceId: 'all',
+        sizeBand: 'all',
+        listingType: 'all',
+        coldChainType: 'all',
+        verifiedOnly: false,
+        search: '',
+      };
+      renderApp();
+    } else if (action === 'reset-crew-filters') {
+      uiState.crewFilters = { task: 'all', provinceId: 'all', district: '' };
+      renderApp();
+    } else if (action === 'select-crew-for-booking') {
+      uiState.selectedBookingCrewId = actionEl.dataset.crewId || '';
+      renderApp();
+      const formEl = document.getElementById('farmerBookCrewForm');
+      if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else if (action === 'calc-cold-chain') {
+      const nextCold = actionEl.dataset.coldChain === 'frozen' ? 'frozen' : 'chilled';
+      uiState.calc.coldChainType = nextCold;
+      uiState.calc.tempC = nextCold === 'frozen' ? -18 : 3.5;
       renderApp();
     } else if (action === 'select-buyer-lot') {
       uiState.selectedLotId = actionEl.dataset.lotId;
@@ -597,6 +750,8 @@ function bindEvents() {
         uiState.calc.weightKg = Math.min(1000, lot.estimatedVolumeKg);
         uiState.calc.farmPricePerKg = lot.farmPricePerKg;
         uiState.calc.originProvinceId = lot.provinceId;
+        uiState.calc.coldChainType = lot.coldChainType === 'frozen' ? 'frozen' : 'chilled';
+        uiState.calc.tempC = uiState.calc.coldChainType === 'frozen' ? -18 : 3.5;
         uiState.activeTab = 'calculator';
         renderApp();
       }
@@ -634,7 +789,7 @@ function bindEvents() {
       }
     } else if (action === 'request-pro') {
       const res = requestBuyerProUpgrade(user);
-      showToast(res.ok ? 'แจ้งความประสงค์อัปเกรด Pro ถึง Admin แล้ว' : res.error, res.ok ? 'success' : 'danger');
+      showToast(res.ok ? 'แจ้งความประสงค์อัปเกรด Pro ถึง Admin แล้ว กรุณาติดต่อ LINE OA @shrimpmarket_oa เพื่อเปิดสิทธิ์' : res.error, res.ok ? 'success' : 'danger');
       renderApp();
     } else if (action === 'crew-respond') {
       const res = saveCrewBookingResponse(user, actionEl.dataset.bookingId, actionEl.dataset.decision);
@@ -692,6 +847,12 @@ function bindEvents() {
       const el = document.getElementById('filterSearch');
       if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     }
+    if (e.target.id === 'crewFilterDistrict') {
+      uiState.crewFilters.district = e.target.value;
+      renderApp();
+      const el = document.getElementById('crewFilterDistrict');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }
     if (e.target.closest('#landedCostForm')) {
       syncCalculatorFromForm();
       renderApp();
@@ -703,19 +864,23 @@ function bindEvents() {
     if (e.target.id === 'pubFilterSpecies') { uiState.publicFilters.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterSizeBand') { uiState.publicFilters.sizeBand = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterProvince') { uiState.publicFilters.provinceId = e.target.value; renderApp(); }
+    if (e.target.id === 'pubFilterColdChain') { uiState.publicFilters.coldChainType = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterType') { uiState.publicFilters.listingType = e.target.value; renderApp(); }
     if (e.target.id === 'pubFilterVerified') { uiState.publicFilters.verifiedOnly = e.target.checked; renderApp(); }
     if (e.target.id === 'priceSpeciesSelect') { uiState.priceFilter.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'pricePeriodSelect') { uiState.priceFilter.period = e.target.value; renderApp(); }
     if (e.target.id === 'priceYearSelect') { uiState.priceFilter.year = e.target.value; renderApp(); }
     if (e.target.id === 'priceModeSelect') { uiState.priceFilter.mode = e.target.value; renderApp(); }
-    if (e.target.id === 'proPayMethod') { uiState.proPayMethod = e.target.value; renderApp(); }
     if (e.target.id === 'filterSpecies') { uiState.filters.speciesId = e.target.value; renderApp(); }
     if (e.target.id === 'filterProvince') { uiState.filters.provinceId = e.target.value; renderApp(); }
+    if (e.target.id === 'filterColdChain') { uiState.filters.coldChainType = e.target.value; renderApp(); }
+    if (e.target.id === 'crewFilterTask') { uiState.crewFilters.task = e.target.value; renderApp(); }
+    if (e.target.id === 'crewFilterProvince') { uiState.crewFilters.provinceId = e.target.value; renderApp(); }
     if (e.target.closest('#buyerPdpOrderForm')) {
       uiState.orderDraft = {
         volumeKg: document.getElementById('pdpOrderVol')?.value,
         destinationProvinceId: document.getElementById('pdpDestProv')?.value,
+        coldChainType: document.getElementById('pdpColdChainType')?.value,
         transportMode: document.getElementById('pdpTransportMode')?.value,
         note: document.getElementById('pdpOrderNote')?.value,
       };
@@ -792,16 +957,63 @@ function bindEvents() {
       } else {
         showAuthError(res.error);
       }
-    } else if (form.id === 'proPaymentForm') {
+    } else if (form.id === 'workerApplicationForm') {
       e.preventDefault();
-      const method = document.getElementById('proPayMethod')?.value || 'promptpay';
-      const ref = document.getElementById('proPayRef')?.value || '';
-      const res = payBuyerProInDb(user, { paymentMethod: method, referenceNo: ref });
+      const checkedSkills = Array.from(form.querySelectorAll('input[name="waSkills"]:checked')).map((el) => el.value);
+      const rawDistricts = String(document.getElementById('waDistrict')?.value || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const rateType = document.getElementById('waRateType')?.value || 'pond_lump';
+      const rateAmount = Number(document.getElementById('waRateAmount')?.value || 5000);
+      const rateLabel =
+        rateType === 'daily'
+          ? `รายวัน ${rateAmount.toLocaleString()} บ./คน/วัน`
+          : rateType === 'per_kg'
+            ? `ตามน้ำหนัก ${rateAmount.toLocaleString()} บ./กก.`
+            : `เหมาบ่อ ${rateAmount.toLocaleString()} บ./รอบ`;
+      const provId = document.getElementById('waProvinceId')?.value || 'chachoengsao';
+      const provObj = getState().provinces.find((p) => p.id === provId);
+      const res = submitWorkerApplicationInDb({
+        teamName: document.getElementById('waTeamName')?.value.trim(),
+        leaderName: document.getElementById('waLeaderName')?.value.trim(),
+        phone: document.getElementById('waPhone')?.value.trim(),
+        headcount: Number(document.getElementById('waHeadcount')?.value || 5),
+        provinceId: provId,
+        province: provObj?.nameTh || '',
+        district: rawDistricts[0] || '',
+        districts: rawDistricts,
+        skills: checkedSkills.length ? checkedSkills : ['จับกุ้ง', 'คัดไซซ์', 'แพ็กสินค้า'],
+        rateType,
+        rateAmount,
+        rateLabel,
+        equipment: document.getElementById('waEquipment')?.value.trim() || '',
+      });
       if (res.ok) {
-        showToast(`ชำระเงิน ${res.receipt.amount.toLocaleString()} บาท สำเร็จ! เปิดสิทธิ์ Buyer Pro ทันที`, 'success');
+        closeModal();
+        showToast(`บันทึกใบสมัครทีม "${res.crew.teamName}" ลงฐานข้อมูลเรียบร้อยแล้ว`, 'success');
+        renderApp();
       } else {
-        showToast(res.error, 'danger');
+        showToast(res.error || 'ส่งใบสมัครทีมคนงานไม่สำเร็จ', 'danger');
       }
+    } else if (form.id === 'farmerProfileForm') {
+      e.preventDefault();
+      const provId = document.getElementById('profProvinceId')?.value || user?.provinceId || 'chachoengsao';
+      const provObj = getState().provinces.find((p) => p.id === provId);
+      const res = updateFarmProfileInDb(user, {
+        farmName: document.getElementById('profFarmName')?.value.trim(),
+        contactName: document.getElementById('profContactName')?.value.trim(),
+        district: document.getElementById('profDistrict')?.value.trim(),
+        provinceId: provId,
+        province: provObj?.nameTh || '',
+        monthlyCapacityKg: Number(document.getElementById('profMonthlyCapacity')?.value || 0),
+        coldChainType: document.getElementById('profColdChainType')?.value || 'chilled',
+        phone: document.getElementById('profPhone')?.value.trim(),
+        lineId: document.getElementById('profLineId')?.value.trim(),
+        jorsorkor13: document.getElementById('profJorsorkor13')?.value.trim(),
+        sampleApdNo: document.getElementById('profSampleApdNo')?.value.trim(),
+      });
+      showToast(res.ok ? 'บันทึกโปรไฟล์ฟาร์มและซิงก์ข้อมูลความน่าเชื่อถือไปทุกล็อตแล้ว' : res.error, res.ok ? 'success' : 'danger');
       renderApp();
     } else if (form.id === 'buyerPdpOrderForm') {
       e.preventDefault();
@@ -809,6 +1021,7 @@ function bindEvents() {
         lotId: form.dataset.lotId,
         volumeKg: document.getElementById('pdpOrderVol').value,
         destinationProvinceId: document.getElementById('pdpDestProv').value,
+        coldChainType: document.getElementById('pdpColdChainType')?.value || 'chilled',
         transportMode: document.getElementById('pdpTransportMode').value,
         note: document.getElementById('pdpOrderNote').value,
       });
@@ -827,6 +1040,7 @@ function bindEvents() {
         lotId: form.dataset.lotId,
         volumeKg: document.getElementById('rfqVolumeKg').value,
         destinationProvinceId: document.getElementById('rfqDestProv').value,
+        coldChainType: document.getElementById('rfqColdChainType')?.value || 'chilled',
         transportMode: document.getElementById('rfqTransportMode').value,
         note: document.getElementById('rfqNote').value,
       });
@@ -843,6 +1057,7 @@ function bindEvents() {
         speciesId: document.getElementById('lotSpeciesId').value,
         pondName: document.getElementById('lotPondName').value,
         provinceId: document.getElementById('lotProvinceId').value,
+        coldChainType: document.getElementById('lotColdChainType')?.value || 'chilled',
         sizeMinPcs: document.getElementById('lotSizeMin').value,
         sizeMaxPcs: document.getElementById('lotSizeMax').value,
         estimatedVolumeKg: document.getElementById('lotVolumeKg').value,
