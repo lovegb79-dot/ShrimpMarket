@@ -8,6 +8,7 @@
  */
 
 import { getState, buildCsv } from '../core/store.js';
+import { calculateLandedCost } from '../core/landedCost.js';
 import {
   getCurrentSessionUser,
   validateUserPassword,
@@ -60,7 +61,8 @@ const uiState = {
     verifiedOnly: false,
     search: '',
   },
-  priceFilter: { speciesId: 'whiteleg', period: 'yearly', year: 'all', mode: 'wholesale' },
+  priceFilter: { speciesId: 'whiteleg', period: 'monthly', year: 'all', mode: 'wholesale' },
+  pendingLotAction: null,
   selectedLotId: null,
   orderDraft: {},
   crewFilters: { task: 'all', provinceId: 'all', district: '' },
@@ -294,13 +296,16 @@ function openAuthModal(defaultTab = 'login') {
 
       <div style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-subtle);">
         <div style="font-size:0.8rem; font-weight:700; color:var(--ink-secondary); margin-bottom:6px;">
-          เข้าสู่ระบบด่วนสำหรับทดสอบ (Quick Test Login — 4 บทบาทหน้าบ้าน)
+          เข้าสู่ระบบด่วนสำหรับทดสอบ (Quick Test Login)
         </div>
         <div class="demo-grid">
           <button type="button" class="demo-btn" data-demo-login="u_farmer_01">Farmer (เกษตรกร)<span>ฟาร์มบางปะกง</span></button>
           <button type="button" class="demo-btn" data-demo-login="u_buyer_free">Buyer (ผู้ซื้อ)<span>ร้านอาหารริมทะเล</span></button>
           <button type="button" class="demo-btn" data-demo-login="u_crew_01">Crew Leader (ทีมคนงาน)<span>ทีมจับกุ้งบางปะกง</span></button>
           <button type="button" class="demo-btn" data-demo-login="u_transport_01">Transport (ขนส่งห้องเย็น)<span>อีสเทิร์น โคลด์เชน</span></button>
+          <button type="button" class="demo-btn demo-btn--admin" data-demo-login="u_admin_01">
+            Admin (ผู้ดูแลระบบ)<span>จัดการระบบ อนุมัติฟาร์ม และดู KPI</span>
+          </button>
         </div>
       </div>
     </form>
@@ -494,6 +499,154 @@ function showAuthError(msg, lockedUntil = null) {
   }
 }
 
+function renderOrderNowCostHtml(lot, { volumeKg, destinationProvinceId, coldChainType, transportMode }) {
+  const state = getState();
+  const safeKg = Math.max(lot.moqKg || 50, Number(volumeKg || lot.moqKg || 200));
+  const lc = calculateLandedCost(
+    {
+      weightKg: safeKg,
+      farmPricePerKg: lot.farmPricePerKg,
+      originProvinceId: lot.provinceId,
+      destinationProvinceId: destinationProvinceId || 'bangkok',
+      coldChainType: coldChainType === 'frozen' ? 'frozen' : 'chilled',
+      transportMode: transportMode || 'cold_truck',
+    },
+    state
+  );
+  const shrimpTotal = Math.round(safeKg * lot.farmPricePerKg);
+  const isAlert = lc.freshness?.isAlert;
+  return `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+      <strong style="font-size:0.88rem; color:var(--ink-primary);">ประมาณการต้นทุนถึงมือ (Landed Cost)</strong>
+      <span class="badge ${isAlert ? 'badge--warning' : 'badge--green'}">${lc.distanceKm} กม. • ~${lc.transitHours} ชม.</span>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.82rem;">
+      <div>ค่ากุ้งหน้าฟาร์ม (${safeKg.toLocaleString()} กก.): <strong>${shrimpTotal.toLocaleString()} บาท</strong></div>
+      <div>ต้นทุนเฉลี่ยถึงมือ: <strong style="color:var(--coral);">${lc.landedCostPerKgLow} – ${lc.landedCostPerKgHigh} บ./กก.</strong></div>
+      <div>ยอดรวมประมาณการ: <strong class="text-ocean">${Math.round(lc.totalLow).toLocaleString()} – ${Math.round(lc.totalHigh).toLocaleString()} บาท</strong></div>
+      <div>ประเภทขนส่ง: <strong>${coldChainType === 'frozen' ? 'แช่แข็ง -18°C' : 'แช่เย็น 2–8°C'}</strong></div>
+    </div>
+    ${isAlert ? `<div class="text-xs" style="margin-top:6px; color:#B45309; font-weight:600;">${lc.freshness.title}</div>` : ''}
+  `;
+}
+
+function updateOrderNowCostPreview() {
+  const form = document.getElementById('orderNowSubmitForm');
+  const box = document.getElementById('orderNowCostPreview');
+  if (!form || !box) return;
+  const lot = getState().lots.find((l) => l.id === form.dataset.lotId);
+  if (!lot) return;
+  box.innerHTML = renderOrderNowCostHtml(lot, {
+    volumeKg: document.getElementById('orderNowVolumeKg')?.value,
+    destinationProvinceId: document.getElementById('orderNowDestProv')?.value,
+    coldChainType: document.getElementById('orderNowColdChain')?.value,
+    transportMode: document.getElementById('orderNowTransportMode')?.value,
+  });
+}
+
+function openOrderConfirmedModal(deal, kind = 'order') {
+  const state = getState();
+  const text = buildLineContactMessage(state, deal);
+  const titleText = kind === 'rfq' ? 'ส่งคำขอใบเสนอราคา (RFQ) สำเร็จแล้ว' : 'ยืนยันคำสั่งซื้อสำเร็จแล้ว';
+  const descText =
+    kind === 'rfq'
+      ? `บันทึกคำขอใบเสนอราคา <strong>${deal.id}</strong> ลงฐานข้อมูลและส่งแจ้งเตือนไปฝั่งฟาร์ม <strong>${deal.farmerName}</strong> เรียบร้อยแล้ว`
+      : `บันทึกคำสั่งซื้อ <strong>${deal.id}</strong> หักสต็อกจองลงฐานข้อมูลและส่งแจ้งเตือนไปฝั่งฟาร์ม <strong>${deal.farmerName}</strong> เรียบร้อยแล้ว`;
+
+  openModal(
+    titleText,
+    `
+      <div class="alert alert--success" style="margin-bottom:14px;">
+        ${descText}<br />
+        <span class="text-xs">ไม่มีการตัดบัตรออนไลน์ — สามารถติดต่อฟาร์มผ่าน LINE OA หรือโทรศัพท์ได้ทันทีด้านล่าง</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ข้อความสรุปรายการสำหรับส่งให้ฟาร์มทาง LINE OA</label>
+        <textarea id="lineCopyTextarea" class="form-control" rows="6" readonly>${text}</textarea>
+      </div>
+      <div class="action-row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn--line" id="copyLineMsgBtn">${icon('message-square', 16)} <span>คัดลอกข้อความส่ง LINE</span></button>
+          <a class="btn btn--primary" href="tel:${deal.farmerPhone || '0814567890'}">${icon('phone', 16)} <span>โทร ${deal.farmerPhone || '081-456-7890'}</span></a>
+        </div>
+        <button type="button" class="btn btn--outline" data-action="close-modal">ปิดหน้าต่าง</button>
+      </div>
+    `
+  );
+}
+
+function openOrderNowModal(lotId) {
+  const state = getState();
+  const user = getCurrentSessionUser();
+  const lot = state.lots.find((l) => l.id === lotId);
+  if (!lot || !user) return;
+  const sp = getSpecies(lot.speciesId);
+  const avail = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
+  const defaultVol = Math.min(avail, Math.max(lot.moqKg, 300));
+  const defaultDest = user.provinceId || 'bangkok';
+  const defaultCold = lot.coldChainType === 'frozen' ? 'frozen' : 'chilled';
+  const provOpts = state.provinces.map((p) => `<option value="${p.id}" ${p.id === defaultDest ? 'selected' : ''}>${p.nameTh}</option>`).join('');
+
+  const costPreviewHtml = renderOrderNowCostHtml(lot, {
+    volumeKg: defaultVol,
+    destinationProvinceId: defaultDest,
+    coldChainType: defaultCold,
+    transportMode: 'cold_truck',
+  });
+
+  openModal(
+    `สั่งซื้อเลย & คำนวณต้นทุนถึงมือ — ${lot.farmerName}`,
+    `
+      <p class="text-sm text-muted" style="margin:0 0 12px;">
+        <strong>${sp.nameTh}</strong> (${lot.sizeLabel}) • ราคาหน้าฟาร์ม <strong>${lot.farmPricePerKg.toLocaleString()} บ./กก.</strong> • คงเหลือ <strong>${avail.toLocaleString()} กก.</strong>
+      </p>
+      <form id="orderNowSubmitForm" data-lot-id="${lot.id}">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="orderNowVolumeKg">จำนวนที่สั่งซื้อ (กก. — ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.)</label>
+            <input id="orderNowVolumeKg" class="form-control" type="number" min="${lot.moqKg}" max="${avail}" value="${defaultVol}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="orderNowDestProv">จังหวัดปลายทาง</label>
+            <select id="orderNowDestProv" class="form-control">${provOpts}</select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="orderNowColdChain">ประเภทขนส่งห้องเย็น</label>
+            <select id="orderNowColdChain" class="form-control">
+              <option value="chilled" ${defaultCold === 'chilled' ? 'selected' : ''}>แช่เย็น (2–8°C)</option>
+              <option value="frozen" ${defaultCold === 'frozen' ? 'selected' : ''}>แช่แข็ง (-18°C ส่งระยะไกล)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="orderNowTransportMode">รูปแบบการขนส่ง</label>
+            <select id="orderNowTransportMode" class="form-control">
+              <option value="cold_truck">รถห้องเย็นเหมา/รวมเที่ยว</option>
+              <option value="chilled_parcel">พัสดุแช่เย็นตามน้ำหนัก</option>
+              <option value="farm_own">รถฟาร์มส่งเอง</option>
+            </select>
+          </div>
+        </div>
+        <div id="orderNowCostPreview" style="background:var(--bg-page, #F8FAFC); border:1px solid var(--border-subtle, #E2E8F0); border-radius:var(--radius-sm, 8px); padding:12px; margin-bottom:12px;">
+          ${costPreviewHtml}
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="orderNowNote">หมายเหตุถึงฟาร์ม (ไม่บังคับ)</label>
+          <input id="orderNowNote" class="form-control" placeholder="เช่น ต้องการรับช่วงเช้า 06:00 น. / คัดเปลือกแข็ง" />
+        </div>
+        <div class="text-xs text-muted" style="margin-bottom:12px;">
+          ติดต่อฟาร์มผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์) • ยืนยันแล้วบันทึกลงระบบและแจ้งเตือนฟาร์มทันที
+        </div>
+        <div class="action-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn--outline" data-action="close-modal">ยกเลิก</button>
+          <button type="submit" class="btn btn--coral">${icon('check-circle', 16)} <span>ยืนยันคำสั่งซื้อ</span></button>
+        </div>
+      </form>
+    `
+  );
+}
+
 function openRfqModal(lotId) {
   const state = getState();
   const user = getCurrentSessionUser();
@@ -503,16 +656,26 @@ function openRfqModal(lotId) {
   const avail = Math.max(0, lot.estimatedVolumeKg - lot.reservedKg);
   const provOpts = state.provinces.map((p) => `<option value="${p.id}" ${p.id === user.provinceId ? 'selected' : ''}>${p.nameTh}</option>`).join('');
   const defaultCold = lot.coldChainType === 'frozen' ? 'frozen' : 'chilled';
+  const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
 
   openModal(
     `ขอใบเสนอราคา (RFQ) — ${lot.farmerName}`,
     `
       <p class="text-sm text-muted" style="margin:0 0 12px;">
-        <strong>${sp.nameTh}</strong> (${lot.sizeLabel}) • ราคาหน้าฟาร์ม <strong>${lot.farmPricePerKg} บ./กก.</strong> • คงเหลือ <strong>${avail.toLocaleString()} กก.</strong>
+        <strong>${sp.nameTh}</strong> (${lot.sizeLabel}) • ราคาหน้าฟาร์ม <strong>${lot.farmPricePerKg.toLocaleString()} บ./กก.</strong> • คงเหลือ <strong>${avail.toLocaleString()} กก.</strong>
       </p>
       <form id="rfqSubmitForm" data-lot-id="${lot.id}">
-        <div class="form-group"><label class="form-label">ปริมาณที่ขอราคา (กก. — ขั้นต่ำ ${lot.moqKg} กก.)</label><input id="rfqVolumeKg" class="form-control" type="number" min="${lot.moqKg}" max="${avail}" value="${Math.min(avail, Math.max(lot.moqKg, 500))}" required /></div>
-        <div class="form-group"><label class="form-label">จังหวัดปลายทาง</label><select id="rfqDestProv" class="form-control">${provOpts}</select></div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="rfqVolumeKg">ปริมาณที่ต้องการ (กก. — ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.)</label>
+            <input id="rfqVolumeKg" class="form-control" type="number" min="${lot.moqKg}" max="${avail}" value="${Math.min(avail, Math.max(lot.moqKg, 500))}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="rfqDeliveryDate">วันรับสินค้าที่ต้องการ</label>
+            <input id="rfqDeliveryDate" class="form-control" type="date" value="${defaultDate}" required />
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label" for="rfqDestProv">จังหวัดปลายทาง</label><select id="rfqDestProv" class="form-control">${provOpts}</select></div>
         <div class="grid-2">
           <div class="form-group">
             <label class="form-label" for="rfqColdChainType">ประเภทห้องเย็น</label>
@@ -521,12 +684,12 @@ function openRfqModal(lotId) {
               <option value="frozen" ${defaultCold === 'frozen' ? 'selected' : ''}>แช่แข็ง (-18°C ส่งระยะไกล)</option>
             </select>
           </div>
-          <div class="form-group"><label class="form-label">วิธีขนส่งที่ต้องการคำนวณแนบ RFQ</label><select id="rfqTransportMode" class="form-control"><option value="cold_truck">รถห้องเย็นเหมา/รวมเที่ยว</option><option value="chilled_parcel">พัสดุแช่เย็นตามน้ำหนัก</option><option value="farm_own">รถฟาร์มส่งเอง</option></select></div>
+          <div class="form-group"><label class="form-label" for="rfqTransportMode">วิธีขนส่งที่ต้องการคำนวณแนบ RFQ</label><select id="rfqTransportMode" class="form-control"><option value="cold_truck">รถห้องเย็นเหมา/รวมเที่ยว</option><option value="chilled_parcel">พัสดุแช่เย็นตามน้ำหนัก</option><option value="farm_own">รถฟาร์มส่งเอง</option></select></div>
         </div>
-        <div class="form-group"><label class="form-label">หมายเหตุถึงฟาร์ม</label><input id="rfqNote" class="form-control" placeholder="เช่น ต้องการรับช่วงเช้า 06:00 น." /></div>
+        <div class="form-group"><label class="form-label" for="rfqNote">หมายเหตุต่อรองราคา / เงื่อนไขเพิ่มเติม</label><input id="rfqNote" class="form-control" placeholder="เช่น ขอราคาพิเศษเหมาล็อต หรือต้องการรับช่วงเช้า 06:00 น." /></div>
         <div class="action-row" style="justify-content:flex-end;">
           <button type="button" class="btn btn--outline" data-action="close-modal">ยกเลิก</button>
-          <button type="submit" class="btn btn--coral">ส่งคำขอใบเสนอราคา (RFQ)</button>
+          <button type="submit" class="btn btn--primary">${icon('file-text', 15)} <span>ส่งคำขอใบเสนอราคา (RFQ)</span></button>
         </div>
       </form>
     `
@@ -611,10 +774,113 @@ function syncCalculatorFromForm() {
   };
 }
 
+function resumePendingLotAction(loggedInUser) {
+  const pending = uiState.pendingLotAction;
+  uiState.pendingLotAction = null;
+  if (!pending || !loggedInUser) return;
+  if (loggedInUser.role !== 'buyer') return;
+  if (pending.type === 'order') openOrderNowModal(pending.lotId);
+  else if (pending.type === 'rfq') openRfqModal(pending.lotId);
+}
+
+function showChartPointTooltip(pointEl) {
+  const wrap = document.getElementById('mocChartWrap');
+  const svg = document.getElementById('mocPriceSvg');
+  const tooltip = document.getElementById('mocChartTooltip');
+  const crosshair = document.getElementById('mocChartCrosshair');
+  if (!wrap || !svg || !tooltip || !pointEl) return;
+
+  const dateLabel = pointEl.dataset.date || '';
+  const seriesLabel = pointEl.dataset.series || '';
+  const color = pointEl.dataset.color || '#0F4C81';
+  const wholesale = Number(pointEl.dataset.wholesale || 0);
+  const retail = Number(pointEl.dataset.retail || 0);
+  const changeRaw = pointEl.dataset.change;
+  const hasChange = changeRaw !== '' && changeRaw !== undefined && Number.isFinite(Number(changeRaw));
+  const changeNum = hasChange ? Number(changeRaw) : 0;
+  const changeText = !hasChange
+    ? 'งวดเริ่มต้น'
+    : changeNum > 0
+      ? `+${changeNum.toFixed(1)}%`
+      : `${changeNum.toFixed(1)}%`;
+  const changeColor = !hasChange ? '#94A3B8' : changeNum > 0 ? '#16A34A' : changeNum < 0 ? '#DC2626' : '#64748B';
+
+  const svgX = Number(pointEl.dataset.x || 0);
+  const svgY = Number(pointEl.dataset.y || 0);
+  if (crosshair) {
+    crosshair.setAttribute('x1', svgX.toFixed(1));
+    crosshair.setAttribute('x2', svgX.toFixed(1));
+    crosshair.style.display = 'block';
+  }
+
+  tooltip.innerHTML = `
+    <div class="moc-chart-tooltip__date">${dateLabel}</div>
+    <div class="moc-chart-tooltip__series">
+      <span style="width:9px; height:9px; border-radius:50%; background:${color}; display:inline-block; flex-shrink:0;"></span>
+      <span>${seriesLabel}</span>
+    </div>
+    <div class="moc-chart-tooltip__row"><span>ราคาค้าส่ง</span><strong>${wholesale.toLocaleString()} บ./กก.</strong></div>
+    <div class="moc-chart-tooltip__row"><span>ราคาค้าปลีก</span><strong style="color:#FB923C;">${retail.toLocaleString()} บ./กก.</strong></div>
+    <div class="moc-chart-tooltip__row"><span>เทียบงวดก่อน</span><strong style="color:${changeColor};">${changeText}</strong></div>
+  `;
+  tooltip.hidden = false;
+
+  // คำนวณตำแหน่ง tooltip ให้อยู่ในกรอบกราฟเสมอ (รองรับทั้งเดสก์ท็อปและมือถือ)
+  const wrapRect = wrap.getBoundingClientRect();
+  const ptRect = pointEl.getBoundingClientRect();
+  const relX = ptRect.left + ptRect.width / 2 - wrapRect.left + wrap.scrollLeft;
+  const relY = ptRect.top - wrapRect.top;
+  const tipW = tooltip.offsetWidth || 195;
+  const tipH = tooltip.offsetHeight || 115;
+  const maxLeft = Math.max(8, wrap.scrollWidth - tipW - 8);
+  const left = Math.min(maxLeft, Math.max(8, relX - tipW / 2));
+  const top = relY > tipH + 16 ? relY - tipH - 12 : relY + 18;
+  tooltip.style.left = `${left.toFixed(0)}px`;
+  tooltip.style.top = `${Math.max(6, top).toFixed(0)}px`;
+}
+
+function hideChartPointTooltip() {
+  const tooltip = document.getElementById('mocChartTooltip');
+  const crosshair = document.getElementById('mocChartCrosshair');
+  if (tooltip) tooltip.hidden = true;
+  if (crosshair) crosshair.style.display = 'none';
+}
+
 function bindEvents() {
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Escape') {
+      closeModal();
+      hideChartPointTooltip();
+    }
   });
+
+  // Interactive Chart Tooltip (Desktop Hover + Keyboard Focus + Mobile Touch)
+  document.addEventListener('mouseover', (e) => {
+    const pt = e.target.closest?.('[data-chart-point]');
+    if (pt) {
+      showChartPointTooltip(pt);
+    } else if (!e.target.closest?.('#mocPriceSvg') && !e.target.closest?.('#mocChartTooltip')) {
+      hideChartPointTooltip();
+    }
+  });
+
+  document.addEventListener('focusin', (e) => {
+    const pt = e.target.closest?.('[data-chart-point]');
+    if (pt) showChartPointTooltip(pt);
+  });
+
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      const pt = e.target.closest?.('[data-chart-point]');
+      if (pt) {
+        showChartPointTooltip(pt);
+      } else if (!e.target.closest?.('#mocChartWrap')) {
+        hideChartPointTooltip();
+      }
+    },
+    { passive: true }
+  );
 
   document.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'appModal') {
@@ -642,6 +908,12 @@ function bindEvents() {
       return;
     }
 
+    const chartPt = e.target.closest?.('[data-chart-point]');
+    if (chartPt) {
+      showChartPointTooltip(chartPt);
+      return;
+    }
+
     const demoBtn = e.target.closest('[data-demo-login]');
     if (demoBtn) {
       const res = quickDemoLogin(demoBtn.dataset.demoLogin);
@@ -650,6 +922,9 @@ function bindEvents() {
         uiState.activeTab = null;
         showToast(`เข้าสู่ระบบสำเร็จ: ${res.user.name}`, 'success');
         renderApp();
+        resumePendingLotAction(res.user);
+      } else {
+        showAuthError(res.error);
       }
       return;
     }
@@ -672,7 +947,26 @@ function bindEvents() {
     const user = getCurrentSessionUser();
 
     if (action === 'open-auth') {
+      uiState.pendingLotAction = null;
       openAuthModal(actionEl.dataset.authTab || 'login');
+    } else if (action === 'order-now') {
+      const lotId = actionEl.dataset.lotId;
+      if (!user) {
+        uiState.pendingLotAction = { type: 'order', lotId };
+        showToast('กรุณาเข้าสู่ระบบหรือสมัครสมาชิกก่อนสั่งซื้อ', 'info');
+        openAuthModal('login');
+      } else {
+        openOrderNowModal(lotId);
+      }
+    } else if (action === 'request-rfq') {
+      const lotId = actionEl.dataset.lotId;
+      if (!user) {
+        uiState.pendingLotAction = { type: 'rfq', lotId };
+        showToast('กรุณาเข้าสู่ระบบหรือสมัครสมาชิกเพื่อส่งคำขอใบเสนอราคา (RFQ)', 'info');
+        openAuthModal('login');
+      } else {
+        openRfqModal(lotId);
+      }
     } else if (action === 'open-worker-apply') {
       openWorkerApplyModal();
     } else if (action === 'contact-admin-line') {
@@ -857,6 +1151,9 @@ function bindEvents() {
       syncCalculatorFromForm();
       renderApp();
     }
+    if (e.target.closest('#orderNowSubmitForm')) {
+      updateOrderNowCostPreview();
+    }
   });
 
   document.addEventListener('change', (e) => {
@@ -890,6 +1187,9 @@ function bindEvents() {
       syncCalculatorFromForm();
       renderApp();
     }
+    if (e.target.closest('#orderNowSubmitForm')) {
+      updateOrderNowCostPreview();
+    }
   });
 
   document.addEventListener('submit', (e) => {
@@ -919,6 +1219,7 @@ function bindEvents() {
         uiState.activeTab = null;
         showToast(`เข้าสู่ระบบสำเร็จ: ${res.user.name}`, 'success');
         renderApp();
+        resumePendingLotAction(res.user);
       } else {
         showAuthError(res.error, res.lockedUntil || null);
       }
@@ -954,6 +1255,7 @@ function bindEvents() {
         uiState.activeTab = null;
         showToast(`สมัครสมาชิกและเข้าสู่ระบบสำเร็จ: ${res.user.name}`, 'success');
         renderApp();
+        resumePendingLotAction(res.user);
       } else {
         showAuthError(res.error);
       }
@@ -1034,22 +1336,48 @@ function bindEvents() {
         showToast(res.error, 'danger');
       }
       renderApp();
+    } else if (form.id === 'orderNowSubmitForm') {
+      e.preventDefault();
+      const res = createRFQ(user, {
+        lotId: form.dataset.lotId,
+        volumeKg: document.getElementById('orderNowVolumeKg').value,
+        destinationProvinceId: document.getElementById('orderNowDestProv').value,
+        coldChainType: document.getElementById('orderNowColdChain')?.value || 'chilled',
+        transportMode: document.getElementById('orderNowTransportMode').value,
+        note: document.getElementById('orderNowNote')?.value || '',
+      });
+      if (res.ok) {
+        uiState.activeTab = 'deals';
+        renderApp();
+        showToast(`ยืนยันคำสั่งซื้อ (${res.deal.id}) บันทึกและแจ้งเตือนฟาร์มเรียบร้อยแล้ว`, 'success');
+        openOrderConfirmedModal(res.deal, 'order');
+      } else {
+        showToast(res.error, 'danger');
+      }
     } else if (form.id === 'rfqSubmitForm') {
       e.preventDefault();
+      const deliveryDate = document.getElementById('rfqDeliveryDate')?.value || '';
+      const rawNote = document.getElementById('rfqNote')?.value?.trim() || '';
+      const combinedNote = deliveryDate
+        ? `วันรับสินค้าที่ต้องการ: ${deliveryDate}${rawNote ? ` | ${rawNote}` : ''}`
+        : rawNote;
       const res = createRFQ(user, {
         lotId: form.dataset.lotId,
         volumeKg: document.getElementById('rfqVolumeKg').value,
         destinationProvinceId: document.getElementById('rfqDestProv').value,
         coldChainType: document.getElementById('rfqColdChainType')?.value || 'chilled',
         transportMode: document.getElementById('rfqTransportMode').value,
-        note: document.getElementById('rfqNote').value,
+        neededDate: deliveryDate || undefined,
+        note: combinedNote,
       });
       if (res.ok) {
-        closeModal();
         uiState.activeTab = 'deals';
+        renderApp();
         showToast(`ส่งคำขอใบเสนอราคา (${res.deal.id}) สำเร็จแล้ว`, 'success');
-      } else showToast(res.error, 'danger');
-      renderApp();
+        openOrderConfirmedModal(res.deal, 'rfq');
+      } else {
+        showToast(res.error, 'danger');
+      }
     } else if (form.id === 'farmerCreateLotForm') {
       e.preventDefault();
       const res = createLot(user, {

@@ -374,19 +374,26 @@ export function loginWithCredentials({ username, email, password, adminOnly = fa
 }
 
 /**
- * เข้าสู่ระบบทดสอบด่วน (Quick Test Login) — อนุญาตเฉพาะ 4 บทบาทหน้าบ้านเท่านั้น
- * ไม่อนุญาตให้ใช้กับบัญชี Admin หรือ Super Admin เด็ดขาด
+ * เข้าสู่ระบบทดสอบด่วน (Quick Test Login) — รองรับ 4 บทบาทหน้าบ้าน และ Admin (u_admin_01) สำหรับทีมงานและกรรมการทดสอบระบบ
+ * โดยยังคงรองรับการล็อกอินด้วยอีเมล admin@shrimpmarket.th และรหัสผ่าน Admin@2026 ตามปกติ
  */
 export function quickDemoLogin(userId) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) return { ok: false, error: 'ไม่พบบัญชีทดสอบ' };
-  if (ADMIN_ROLES.includes(user.role)) {
-    return { ok: false, error: 'บัญชี Admin และ Super Admin ต้องเข้าสู่ระบบด้วยอีเมลและรหัสผ่านเท่านั้น' };
+  if (user.role === 'super_admin') {
+    return { ok: false, error: 'บัญชี Super Admin ต้องเข้าสู่ระบบด้วยอีเมลและรหัสผ่านเท่านั้น' };
   }
+  const isAdminAccount = ADMIN_ROLES.includes(user.role);
   user.failedAttempts = 0;
   user.lockedUntil = null;
-  appendSecurityLog(state, 'DEMO_QUICK_LOGIN', user.email || user.username, `เข้าสู่ระบบทดสอบด่วน (${user.role}${user.tier ? `/${user.tier}` : ''})`);
+  appendSecurityLog(
+    state,
+    isAdminAccount ? 'ADMIN_DEMO_QUICK_LOGIN' : 'DEMO_QUICK_LOGIN',
+    user.email || user.username,
+    `เข้าสู่ระบบทดสอบด่วน (${user.role}${user.tier ? `/${user.tier}` : ''})`,
+    isAdminAccount
+  );
   saveState(state);
   const token = encodeToken({ userId: user.id, role: user.role, issuedAt: Date.now() });
   writeSessionToken(token);

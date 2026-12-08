@@ -793,13 +793,18 @@ function renderBuyerTab(state, user, tab, uiContext) {
                   <div class="ecom-product-card__price-block">
                     <div class="text-xs text-muted">ราคาขายหน้าฟาร์ม</div>
                     <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
+                    <div class="ecom-product-card__price-note">ติดต่อฟาร์มผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)</div>
                   </div>
                   ${
                     !vis.visible
                       ? `<div class="alert alert--warning" style="margin:6px 0 0; font-size:0.78rem;">${icon('lock', 14)} <span>${vis.lockedReason}</span></div>`
-                      : `<div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:auto;">
-                          <button type="button" class="btn btn--coral btn--sm" data-action="select-buyer-lot" data-lot-id="${lot.id}">ดูสเปก & สั่งจองล็อตนี้</button>
-                          <button type="button" class="btn btn--line btn--sm" data-action="contact-line" data-lot-id="${lot.id}" aria-label="ติดต่อ LINE/โทร">${icon('phone', 14)}</button>
+                      : `<div class="ecom-card-actions">
+                          <button type="button" class="btn btn--coral btn--sm ecom-card-actions__btn" data-action="order-now" data-lot-id="${lot.id}">
+                            ${icon('package', 14)} <span>สั่งซื้อเลย</span>
+                          </button>
+                          <button type="button" class="btn btn--outline-ocean btn--sm ecom-card-actions__btn" data-action="request-rfq" data-lot-id="${lot.id}">
+                            ${icon('file-text', 14)} <span>ขอใบเสนอราคา</span>
+                          </button>
                         </div>`
                   }
                 </div>

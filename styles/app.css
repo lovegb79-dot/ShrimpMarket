@@ -744,6 +744,19 @@ button { cursor: pointer; }
 }
 .demo-btn:hover { border-color: var(--ocean-primary); background: var(--ocean-soft); }
 .demo-btn span { font-size: 0.72rem; font-weight: 500; color: var(--ink-muted); }
+.demo-btn--admin {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #0F172A 0%, #1E3A5F 100%);
+  border-color: #1E3A5F;
+  color: #FFFFFF;
+  padding: 11px 14px;
+}
+.demo-btn--admin span { color: #CBD5E1; }
+.demo-btn--admin:hover {
+  background: linear-gradient(135deg, #1E293B 0%, #0F4C81 100%);
+  border-color: #0284C7;
+  color: #FFFFFF;
+}
 
 /* Toast */
 .toast-stack { position: fixed; right: 16px; bottom: 16px; z-index: 180; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
@@ -1456,6 +1469,109 @@ div[style*="position: fixed"][style*="bottom"][style*="right"]:has(a[href*="netl
 
 .ecom-product-card__cta {
   margin-top: auto;
+}
+
+.ecom-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.ecom-card-actions__btn {
+  width: 100%;
+  justify-content: center;
+  padding: 9px 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.btn--outline-ocean {
+  background: #FFFFFF;
+  color: var(--ocean-primary);
+  border: 1.5px solid #CBD5E1;
+}
+.btn--outline-ocean:hover {
+  background: var(--ocean-soft, #EFF6FF);
+  border-color: var(--ocean-primary);
+  color: var(--ocean-primary);
+}
+
+/* Interactive MOC Price Chart */
+.moc-chart-wrap {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 18px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  border: 1px solid var(--border-subtle, #E2E8F0);
+  border-radius: var(--radius-md, 12px);
+  padding: 12px 10px 8px;
+}
+
+.moc-chart-point {
+  cursor: pointer;
+  outline: none;
+}
+
+.moc-chart-dot {
+  transition: r 0.14s ease, stroke-width 0.14s ease;
+}
+
+.moc-chart-point:hover .moc-chart-dot,
+.moc-chart-point:focus .moc-chart-dot {
+  r: 6.2;
+  stroke-width: 2.5;
+}
+
+.moc-chart-tooltip {
+  position: absolute;
+  z-index: 25;
+  min-width: 196px;
+  max-width: 240px;
+  background: rgba(15, 23, 42, 0.96);
+  color: #F8FAFC;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+  pointer-events: none;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  backdrop-filter: blur(6px);
+}
+
+.moc-chart-tooltip__date {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #93C5FD;
+  margin-bottom: 3px;
+}
+
+.moc-chart-tooltip__series {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #FFFFFF;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.moc-chart-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: #CBD5E1;
+  margin-top: 2px;
+}
+
+.moc-chart-tooltip__row strong {
+  color: #FFFFFF;
+  font-weight: 700;
 }
 
 /* Buyer Product Detail + Landed Cost Order Page */

@@ -86,7 +86,8 @@ test('1. Public Storefront (14+ Sample Lots w/ Trust Info & Photos, MOC Prices m
   assert(html.includes('hero-motion-wrap'), 'Ken Burns Hero Motion Slider present');
   assert(html.includes('ecom-filter-sidebar') && html.includes('ecom-product-grid'), 'Storefront sidebar + product grid present');
   assert(html.includes('3 จังหวัดนำร่อง') && html.includes('ฉะเชิงเทรา') && html.includes('ชลบุรี') && html.includes('สมุทรสาคร'), '3 Pilot Provinces shown');
-  assert(html.includes('ราคาขาย') && html.includes('ดูสเปก & สั่งจองล็อตนี้'), 'Selling price & CTA button present');
+  assert(html.includes('ราคาขาย') && html.includes('สั่งซื้อเลย') && html.includes('ขอใบเสนอราคา'), 'Selling price & split Order/RFQ buttons present');
+  assert(html.includes('mocAreaGrad_0') && html.includes('mocChartTooltip') && html.includes('รายเดือน (12 เดือนล่าสุด)'), 'Smooth gradient MOC price chart with monthly default & interactive tooltip present');
   assert(!html.includes('landedCostForm'), 'Landed Cost Calculator must be HIDDEN before login');
   assert(!html.includes('portal-sidebar'), 'Internal sidebar must be HIDDEN before login');
   assert(html.includes('Admin Portal') && html.includes('#/admin-login'), 'Hidden Admin Portal footer link present');
@@ -142,8 +143,10 @@ test('1b. Database Service Layer (src/services/db.js) & Admin/Super Admin Email+
   assert(upd.ok && upd.deal.status === 'Quoted', 'db.updateDealStatus() must work');
   logout();
 
-  assert(quickDemoLogin('u_admin_01').ok === false, 'Admin quick demo login MUST be blocked');
-  assert(quickDemoLogin('u_super_admin').ok === false, 'Super Admin quick demo login MUST be blocked');
+  const adminQuick = quickDemoLogin('u_admin_01');
+  assert(adminQuick.ok && adminQuick.user.role === 'admin', 'Admin quick test login (u_admin_01) must succeed for testing');
+  logout();
+  assert(quickDemoLogin('u_super_admin').ok === false, 'Super Admin quick demo login MUST remain blocked');
 
   const adminLogin = loginWithCredentials({ email: 'admin@shrimpmarket.th', password: 'Admin@2026', adminOnly: true });
   assert(adminLogin.ok && adminLogin.user.role === 'admin', 'Admin must log in via admin@shrimpmarket.th / Admin@2026');

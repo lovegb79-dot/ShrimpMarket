@@ -51,19 +51,40 @@ export const HERO_MOTION_SLIDES = Object.freeze([
 ]);
 
 /**
+ * สร้างเส้นโค้งมน (Smooth Cubic Bézier Curve — Tension 0.4) สำหรับกราฟ SVG
+ */
+function buildSmoothCurvePath(coords, tension = 0.4) {
+  if (!coords.length) return '';
+  if (coords.length === 1) return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+  let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const p0 = coords[i - 1] || coords[i];
+    const p1 = coords[i];
+    const p2 = coords[i + 1];
+    const p3 = coords[i + 2] || p2;
+    const cp1x = p1.x + ((p2.x - p0.x) / 6) * (tension * 2.5);
+    const cp1y = p1.y + ((p2.y - p0.y) / 6) * (tension * 2.5);
+    const cp2x = p2.x - ((p3.x - p1.x) / 6) * (tension * 2.5);
+    const cp2y = p2.y - ((p3.y - p1.y) / 6) * (tension * 2.5);
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+/**
  * เรนเดอร์ส่วนตารางและกราฟราคากลางรายวัน & ย้อนหลัง จาก src/data/mocPrices.js
  * อ้างอิงกรมการค้าภายใน กระทรวงพาณิชย์ (mex.moc.go.th) ทั้งราคาค้าส่งและราคาค้าปลีก
  */
 export function renderMocPricesSection(priceFilter = {}) {
   const speciesId = priceFilter.speciesId || 'whiteleg';
-  const period = priceFilter.period || 'yearly';
+  const period = priceFilter.period || 'monthly';
   const year = priceFilter.year || 'all';
   const mode = priceFilter.mode === 'retail' ? 'retail' : 'wholesale';
 
-  const { labels, series } = queryHistoricalPrices({ speciesId, period, year });
+  const { labels, displayLabels = labels, series } = queryHistoricalPrices({ speciesId, period, year });
   const modeLabel = mode === 'retail' ? 'ราคาค้าปลีก (Retail)' : 'ราคาค้าส่ง (Wholesale)';
 
-  // คำนวณสเกลแกน Y ของกราฟ SVG
+  // คำนวณสเกลแกน Y ให้เริ่มใกล้เคียงราคาต่ำสุดจริง (ไม่เริ่มที่ 0) เพื่อให้เห็นคลื่นราคาชัดเจน
   const allVals = [];
   for (const s of series) {
     for (const pt of s.points) {
@@ -71,58 +92,111 @@ export function renderMocPricesSection(priceFilter = {}) {
       if (Number.isFinite(v)) allVals.push(v);
     }
   }
-  const minVal = allVals.length ? Math.floor(Math.min(...allVals) * 0.92) : 0;
-  const maxVal = allVals.length ? Math.ceil(Math.max(...allVals) * 1.06) : 300;
+  const rawMin = allVals.length ? Math.min(...allVals) : 100;
+  const rawMax = allVals.length ? Math.max(...allVals) : 300;
+  const rawSpan = Math.max(8, rawMax - rawMin);
+  const minVal = Math.max(0, Math.floor(rawMin - Math.max(4, rawSpan * 0.14)));
+  const maxVal = Math.ceil(rawMax + Math.max(4, rawSpan * 0.12));
   const span = Math.max(10, maxVal - minVal);
 
-  const svgW = 720;
-  const svgH = 260;
-  const padL = 52;
-  const padR = 20;
-  const padT = 20;
-  const padB = 38;
+  const svgW = 760;
+  const svgH = 290;
+  const padL = 56;
+  const padR = 24;
+  const padT = 22;
+  const padB = 42;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
+  const baselineY = padT + plotH;
 
   const xFor = (idx) =>
     labels.length <= 1 ? padL + plotW / 2 : padL + (idx / (labels.length - 1)) * plotW;
   const yFor = (val) => padT + plotH - ((val - minVal) / span) * plotH;
 
-  // เส้นตารางแนวนอน 4 เส้น
-  const yTicks = [0, 0.33, 0.66, 1].map((ratio) => {
+  // เส้นตารางแนวนอน 5 เส้น
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
     const val = Math.round(minVal + ratio * span);
     const y = yFor(val);
     return `
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="#E2E8F0" stroke-dasharray="4 4" />
-      <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748B">${val}</text>
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="#E2E8F0" stroke-dasharray="${ratio === 0 ? '0' : '4 4'}" />
+      <text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="#64748B">${val.toLocaleString()}</text>
     `;
   }).join('');
 
-  const xLabels = labels
+  const xLabels = displayLabels
     .map((lbl, idx) => {
-      if (labels.length > 8 && idx % 2 !== 0 && idx !== labels.length - 1) return '';
-      return `<text x="${xFor(idx).toFixed(1)}" y="${svgH - 12}" text-anchor="middle" font-size="10.5" fill="#64748B">${lbl}</text>`;
+      if (displayLabels.length > 10 && idx % 2 !== 0 && idx !== displayLabels.length - 1) return '';
+      return `<text x="${xFor(idx).toFixed(1)}" y="${svgH - 14}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748B">${lbl}</text>`;
     })
     .join('');
 
-  const polylinesHtml = series
-    .map((s) => {
+  const gradientsDef = series
+    .map(
+      (s, sIdx) => `
+      <linearGradient id="mocAreaGrad_${sIdx}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${s.color}" stop-opacity="0.22" />
+        <stop offset="85%" stop-color="${s.color}" stop-opacity="0.03" />
+        <stop offset="100%" stop-color="${s.color}" stop-opacity="0.0" />
+      </linearGradient>`
+    )
+    .join('');
+
+  const curvesHtml = series
+    .map((s, sIdx) => {
       const coords = s.points
         .map((pt, idx) => {
           const val = mode === 'retail' ? pt.retail : pt.wholesale;
           if (!Number.isFinite(val)) return null;
-          return { x: xFor(idx), y: yFor(val), val };
+          return {
+            x: xFor(idx),
+            y: yFor(val),
+            val,
+            wholesale: pt.wholesale,
+            retail: pt.retail,
+            changeW: pt.wholesaleChangePct,
+            changeR: pt.retailChangePct,
+            dateLabel: pt.displayLabel || pt.label,
+            idx,
+          };
         })
         .filter(Boolean);
       if (!coords.length) return '';
-      const ptsAttr = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+
+      const linePath = buildSmoothCurvePath(coords, 0.4);
+      const areaPath =
+        coords.length > 1
+          ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z`
+          : '';
+
       const dots = coords
-        .map(
-          (c) =>
-            `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="${s.color}" stroke="#FFFFFF" stroke-width="1.5"><title>${s.sizeLabel}: ${c.val} บ./กก.</title></circle>`
-        )
+        .map((c) => {
+          const changeVal = mode === 'retail' ? c.changeR : c.changeW;
+          const changeAttr = changeVal === null || changeVal === undefined ? '' : String(changeVal);
+          return `
+            <g class="moc-chart-point"
+              data-chart-point="1"
+              data-date="${c.dateLabel}"
+              data-series="${s.speciesName} (${s.sizeLabel})"
+              data-color="${s.color}"
+              data-wholesale="${c.wholesale ?? ''}"
+              data-retail="${c.retail ?? ''}"
+              data-change="${changeAttr}"
+              data-x="${c.x.toFixed(1)}"
+              data-y="${c.y.toFixed(1)}"
+              tabindex="0"
+              role="button"
+              aria-label="${c.dateLabel} ${s.sizeLabel} ค้าส่ง ${c.wholesale} ค้าปลีก ${c.retail} บาท">
+              <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="12" fill="transparent" />
+              <circle class="moc-chart-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="${s.color}" stroke="#FFFFFF" stroke-width="2" />
+            </g>`;
+        })
         .join('');
-      return `<polyline fill="none" stroke="${s.color}" stroke-width="2.4" points="${ptsAttr}" />${dots}`;
+
+      return `
+        ${areaPath ? `<path d="${areaPath}" fill="url(#mocAreaGrad_${sIdx})" />` : ''}
+        <path d="${linePath}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+      `;
     })
     .join('');
 
@@ -167,7 +241,7 @@ export function renderMocPricesSection(priceFilter = {}) {
             ${icon('trending-up', 22)} <span>ราคากลางกุ้งรายวันและย้อนหลัง (กรมการค้าภายใน กระทรวงพาณิชย์)</span>
           </h2>
           <p class="section-sub">
-            เปรียบเทียบแนวโน้มราคาสัตว์น้ำค้าส่งและค้าปลีกย้อนหลังปี 2024–2026 อ้างอิงข้อมูลจาก <strong>mex.moc.go.th</strong>
+            เปรียบเทียบแนวโน้มราคาสัตว์น้ำค้าส่งและค้าปลีกตามฤดูกาลตลาดกุ้งไทย ย้อนหลังปี 2024–2026 อ้างอิง <strong>mex.moc.go.th</strong>
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -191,9 +265,10 @@ export function renderMocPricesSection(priceFilter = {}) {
           <div class="form-group" style="margin:0;">
             <label class="form-label" for="pricePeriodSelect">ช่วงเวลาแสดงผล</label>
             <select id="pricePeriodSelect" class="form-control input">
-              <option value="yearly" ${period === 'yearly' ? 'selected' : ''}>รายปี (2024–2026)</option>
+              <option value="monthly" ${period === 'monthly' ? 'selected' : ''}>รายเดือน (12 เดือนล่าสุด)</option>
+              <option value="weekly" ${period === 'weekly' ? 'selected' : ''}>รายสัปดาห์ (16 สัปดาห์ล่าสุด)</option>
               <option value="quarterly" ${period === 'quarterly' ? 'selected' : ''}>รายไตรมาส (Q1–Q4)</option>
-              <option value="monthly" ${period === 'monthly' ? 'selected' : ''}>รายเดือนล่าสุด (12 เดือน)</option>
+              <option value="yearly" ${period === 'yearly' ? 'selected' : ''}>รายปี (2024–2026)</option>
             </select>
           </div>
           <div class="form-group" style="margin:0;">
@@ -215,16 +290,22 @@ export function renderMocPricesSection(priceFilter = {}) {
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <strong style="font-size:0.92rem;">กราฟแนวโน้ม${modeLabel} (บาท/กิโลกรัม)</strong>
+          <div>
+            <strong style="font-size:0.94rem;">กราฟแนวโน้ม${modeLabel} (บาท/กิโลกรัม)</strong>
+            <span class="text-xs text-muted" style="margin-left:8px;">ชี้หรือแตะที่จุดบนกราฟเพื่อดูราคาค้าส่ง/ค้าปลีกและ % เปลี่ยนแปลง</span>
+          </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px;">${legendHtml}</div>
         </div>
 
-        <div style="width:100%; overflow-x:auto; margin-bottom:18px; background:#FFFFFF; border:1px solid var(--border-subtle, #E2E8F0); border-radius:var(--radius-md, 12px); padding:10px;">
-          <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" style="min-width:460px; max-height:280px; display:block;" role="img" aria-label="กราฟราคากลางกุ้งย้อนหลัง">
+        <div class="moc-chart-wrap" id="mocChartWrap">
+          <svg id="mocPriceSvg" viewBox="0 0 ${svgW} ${svgH}" width="100%" style="min-width:480px; max-height:310px; display:block;" role="img" aria-label="กราฟราคากลางกุ้งย้อนหลัง">
+            <defs>${gradientsDef}</defs>
             ${yTicks}
             ${xLabels}
-            ${polylinesHtml}
+            <line id="mocChartCrosshair" x1="0" y1="${padT}" x2="0" y2="${baselineY}" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3 3" style="display:none; pointer-events:none;" />
+            ${curvesHtml}
           </svg>
+          <div id="mocChartTooltip" class="moc-chart-tooltip" hidden></div>
         </div>
 
         <div class="table-wrap">
@@ -457,9 +538,14 @@ export function renderLandingPage(state, uiState = {}) {
               <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
               <div class="ecom-product-card__price-note">ติดต่อฟาร์มผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)</div>
             </div>
-            <button type="button" class="btn btn--coral btn--block ecom-product-card__cta" data-action="open-auth" data-auth-tab="login">
-              ${icon('file-text', 15)} <span>ดูสเปก & สั่งจองล็อตนี้</span>
-            </button>
+            <div class="ecom-card-actions">
+              <button type="button" class="btn btn--coral btn--sm ecom-card-actions__btn" data-action="order-now" data-lot-id="${lot.id}">
+                ${icon('package', 14)} <span>สั่งซื้อเลย</span>
+              </button>
+              <button type="button" class="btn btn--outline-ocean btn--sm ecom-card-actions__btn" data-action="request-rfq" data-lot-id="${lot.id}">
+                ${icon('file-text', 14)} <span>ขอใบเสนอราคา</span>
+              </button>
+            </div>
           </div>
         </article>
       `;

@@ -533,7 +533,7 @@ export function createRFQ(buyerUser, payload) {
         size_min: 45,
         size_max: 55,
         qty_kg: Number(d.volumeKg || 0),
-        needed_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        needed_date: payload?.neededDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
         delivery_province_id: destProvUuid,
         status: 'submitted',
         is_sample: false,
