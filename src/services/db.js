@@ -33,6 +33,7 @@ import {
   searchCrews,
 } from '../core/workflow.js';
 import { getSupabaseClient } from './supabaseClient.js';
+import { DEFAULT_LIVE_WHITELEG_PRICES } from '../data/mocPrices.js';
 
 let realtimeChannel = null;
 let syncStatus = 'local_fallback'; // 'connected' | 'connecting' | 'local_fallback'
@@ -459,11 +460,13 @@ export function subscribeToRealtimeChanges(onChange) {
   }
 
   syncStatus = 'connecting';
-  const watchedTables = ['products', 'rfq_requests', 'deals', 'crew_bookings', 'shipping_quotes', 'qc_records', 'notifications'];
+  const watchedTables = ['products', 'rfq_requests', 'deals', 'crew_bookings', 'shipping_quotes', 'qc_records', 'notifications', 'moc_shrimp_prices'];
   let channel = client.channel('public-changes');
   for (const table of watchedTables) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, async (payload) => {
-      await syncFromSupabase();
+      if (table !== 'moc_shrimp_prices') {
+        await syncFromSupabase();
+      }
       if (typeof onChange === 'function') onChange(table, payload);
     });
   }
@@ -1002,4 +1005,138 @@ export function submitWorkerApplicationInDb(payload = {}) {
     }
   }
   return res;
+}
+
+/* ==================== MOC WHITELEG SHRIMP PRICES (40-80 PCS/KG) ==================== */
+
+const MOC_TARGET_SIZES = [40, 50, 60, 70, 80];
+
+function normalizeMocPriceRows(rawRows) {
+  if (!Array.isArray(rawRows) || !rawRows.length) return [];
+  const latestDate = rawRows[0].price_date || DEFAULT_LIVE_WHITELEG_PRICES.priceDate;
+  const sameDay = rawRows.filter((r) => !r.price_date || r.price_date === latestDate);
+  const bySize = new Map();
+  for (const r of sameDay) {
+    const sz = Number(r.size_pcs_per_kg);
+    if (!MOC_TARGET_SIZES.includes(sz)) continue;
+    bySize.set(sz, {
+      price_date: r.price_date || latestDate,
+      species_id: 'whiteleg',
+      species_name: r.species_name || 'กุ้งขาวแวนนาไม',
+      size_pcs_per_kg: sz,
+      size_label: r.size_label || `${sz} ตัว/กก.`,
+      retail_min: Number(r.retail_min ?? r.retail_avg ?? 0),
+      retail_max: Number(r.retail_max ?? r.retail_avg ?? 0),
+      retail_avg: Number(r.retail_avg ?? 0),
+      wholesale_min: Number(r.wholesale_min ?? r.wholesale_avg ?? 0),
+      wholesale_max: Number(r.wholesale_max ?? r.wholesale_avg ?? 0),
+      wholesale_avg: Number(r.wholesale_avg ?? 0),
+      source: r.source || 'mex.moc.go.th',
+      is_fallback: Boolean(r.is_fallback),
+      updated_at: r.updated_at || new Date().toISOString(),
+    });
+  }
+  return MOC_TARGET_SIZES.map((sz) => bySize.get(sz)).filter(Boolean);
+}
+
+/**
+ * ดึงราคากุ้งขาวแวนนาไม (40, 50, 60, 70, 80 ตัว/กก.) ล่าสุดจากตาราง moc_shrimp_prices ใน Supabase
+ */
+export async function fetchLiveMocPricesFromSupabase() {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      ok: false,
+      fromSupabase: false,
+      ...DEFAULT_LIVE_WHITELEG_PRICES,
+    };
+  }
+  try {
+    const { data, error } = await client
+      .from('moc_shrimp_prices')
+      .select('*')
+      .eq('species_id', 'whiteleg')
+      .in('size_pcs_per_kg', MOC_TARGET_SIZES)
+      .order('price_date', { ascending: false })
+      .order('size_pcs_per_kg', { ascending: true })
+      .limit(20);
+
+    if (error || !Array.isArray(data) || !data.length) {
+      return {
+        ok: false,
+        fromSupabase: false,
+        error: error?.message || 'ไม่พบข้อมูลในตาราง moc_shrimp_prices',
+        ...DEFAULT_LIVE_WHITELEG_PRICES,
+      };
+    }
+
+    const rows = normalizeMocPriceRows(data);
+    if (!rows.length) {
+      return {
+        ok: false,
+        fromSupabase: false,
+        ...DEFAULT_LIVE_WHITELEG_PRICES,
+      };
+    }
+
+    return {
+      ok: true,
+      fromSupabase: true,
+      priceDate: rows[0].price_date,
+      updatedAt: rows[0].updated_at,
+      source: rows[0].source || 'mex.moc.go.th',
+      isFallback: Boolean(rows[0].is_fallback),
+      rows,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      fromSupabase: false,
+      error: String(err?.message || err),
+      ...DEFAULT_LIVE_WHITELEG_PRICES,
+    };
+  }
+}
+
+/**
+ * สั่งอัปเดตราคากุ้งขาวแวนนาไมวันนี้จาก mex.moc.go.th ผ่าน Netlify Function (/.netlify/functions/sync-moc-prices)
+ * และบันทึกลงตาราง moc_shrimp_prices ใน Supabase พร้อม fallback อ่านจาก Supabase หากไม่ได้รันบน Netlify
+ */
+export async function syncLiveMocPricesFromSource() {
+  if (typeof fetch === 'function') {
+    try {
+      const res = await fetch('/.netlify/functions/sync-moc-prices', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+      });
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload && payload.ok && Array.isArray(payload.rows) && payload.rows.length > 0) {
+          const rows = normalizeMocPriceRows(payload.rows);
+          if (rows.length > 0) {
+            return {
+              ok: true,
+              fromSupabase: Boolean(payload.savedToSupabase || payload.source === 'supabase_cached'),
+              savedToSupabase: Boolean(payload.savedToSupabase),
+              fallbackUsed: Boolean(payload.fallbackUsed),
+              priceDate: payload.priceDate || rows[0].price_date,
+              updatedAt: payload.updatedAt || rows[0].updated_at,
+              source: payload.source || 'mex.moc.go.th',
+              isFallback: Boolean(payload.fallbackUsed),
+              rows,
+            };
+          }
+        }
+      }
+    } catch {
+      // Fallback ไปอ่านราคาล่าสุดจาก Supabase โดยตรง
+    }
+  }
+
+  const dbFallback = await fetchLiveMocPricesFromSupabase();
+  return {
+    ...dbFallback,
+    fallbackUsed: true,
+    endpointUnavailable: true,
+  };
 }

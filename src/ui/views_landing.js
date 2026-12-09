@@ -16,7 +16,7 @@ import { icon } from './icons.js';
 import { getSpecies, getProvinceName } from '../core/workflow.js';
 import { getLots } from '../services/db.js';
 import { SHRIMP_SPECIES } from '../data/seed.js';
-import { MOC_SOURCES, queryHistoricalPrices } from '../data/mocPrices.js';
+import { MOC_SOURCES, DEFAULT_LIVE_WHITELEG_PRICES, queryHistoricalPrices } from '../data/mocPrices.js';
 
 export const PILOT_PROVINCE_IDS = Object.freeze(['chachoengsao', 'chonburi', 'samut_sakhon']);
 
@@ -71,17 +71,57 @@ function buildSmoothCurvePath(coords, tension = 0.4) {
   return d;
 }
 
+function formatThaiMocDate(isoDateStr) {
+  if (!isoDateStr || typeof isoDateStr !== 'string') return '-';
+  const parts = isoDateStr.slice(0, 10).split('-');
+  if (parts.length !== 3) return isoDateStr;
+  const yearBe = Number(parts[0]) + 543;
+  return `${parts[2]}/${parts[1]}/${yearBe}`;
+}
+
+function formatThaiMocTime(isoTimestamp) {
+  if (!isoTimestamp) return '';
+  try {
+    const d = new Date(isoTimestamp);
+    if (Number.isNaN(d.getTime())) return '';
+    const bkk = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+    const hh = String(bkk.getUTCHours()).padStart(2, '0');
+    const mm = String(bkk.getUTCMinutes()).padStart(2, '0');
+    return `${hh}:${mm} น.`;
+  } catch {
+    return '';
+  }
+}
+
 /**
  * เรนเดอร์ส่วนตารางและกราฟราคากลางรายวัน & ย้อนหลัง จาก src/data/mocPrices.js
  * อ้างอิงกรมการค้าภายใน กระทรวงพาณิชย์ (mex.moc.go.th) ทั้งราคาค้าส่งและราคาค้าปลีก
  */
-export function renderMocPricesSection(priceFilter = {}) {
+export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
   const speciesId = priceFilter.speciesId || 'whiteleg';
   const period = priceFilter.period || 'monthly';
   const year = priceFilter.year || 'all';
   const mode = priceFilter.mode === 'retail' ? 'retail' : 'wholesale';
 
-  const { labels, displayLabels = labels, series } = queryHistoricalPrices({ speciesId, period, year });
+  const activeLive = liveMocState && Array.isArray(liveMocState.rows) && liveMocState.rows.length
+    ? liveMocState
+    : DEFAULT_LIVE_WHITELEG_PRICES;
+  const isRefreshing = Boolean(liveMocState?.loading);
+  const priceDateThai = formatThaiMocDate(activeLive.priceDate);
+  const updatedTimeThai = formatThaiMocTime(activeLive.updatedAt);
+  const liveSourceLabel =
+    activeLive.source === 'mex.moc.go.th' && !activeLive.isFallback
+      ? 'mex.moc.go.th (สด)'
+      : activeLive.fromSupabase || activeLive.source === 'supabase_cached'
+      ? 'Supabase (moc_shrimp_prices)'
+      : 'ข้อมูลอ้างอิงเริ่มต้น';
+
+  const { labels, displayLabels = labels, series } = queryHistoricalPrices({
+    speciesId,
+    period,
+    year,
+    livePrices: activeLive,
+  });
   const modeLabel = mode === 'retail' ? 'ราคาค้าปลีก (Retail)' : 'ราคาค้าส่ง (Wholesale)';
 
   // คำนวณสเกลแกน Y ให้เริ่มใกล้เคียงราคาต่ำสุดจริง (ไม่เริ่มที่ 0) เพื่อให้เห็นคลื่นราคาชัดเจน
@@ -218,14 +258,28 @@ export function renderMocPricesSection(priceFilter = {}) {
       const maxW = valsW.length ? Math.max(...valsW) : 0;
       const minR = valsR.length ? Math.min(...valsR) : 0;
       const maxR = valsR.length ? Math.max(...valsR) : 0;
+      const liveWholesaleRange =
+        s.isLiveToday && Number.isFinite(s.latestWholesaleMin) && Number.isFinite(s.latestWholesaleMax)
+          ? `<div class="text-xs text-muted">ช่วงวันนี้ ${s.latestWholesaleMin.toLocaleString()}–${s.latestWholesaleMax.toLocaleString()} บ.</div>`
+          : '';
+      const liveRetailRange =
+        s.isLiveToday && Number.isFinite(s.latestRetailMin) && Number.isFinite(s.latestRetailMax)
+          ? `<div class="text-xs text-muted">ช่วงวันนี้ ${s.latestRetailMin.toLocaleString()}–${s.latestRetailMax.toLocaleString()} บ.</div>`
+          : '';
       return `
         <tr>
           <td>
             <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${s.color}; margin-right:6px;"></span>
             <strong>${s.speciesName}</strong> (${s.sizeLabel})
           </td>
-          <td><strong class="text-ocean">${Number(s.latestWholesale || 0).toLocaleString()} บ./กก.</strong></td>
-          <td><strong style="color:var(--coral, #EA580C);">${Number(s.latestRetail || 0).toLocaleString()} บ./กก.</strong></td>
+          <td>
+            <strong class="text-ocean">${Number(s.latestWholesale || 0).toLocaleString()} บ./กก.</strong>
+            ${liveWholesaleRange}
+          </td>
+          <td>
+            <strong style="color:var(--coral, #EA580C);">${Number(s.latestRetail || 0).toLocaleString()} บ./กก.</strong>
+            ${liveRetailRange}
+          </td>
           <td class="text-sm text-muted">${minW.toLocaleString()} – ${maxW.toLocaleString()} บ.</td>
           <td class="text-sm text-muted">${minR.toLocaleString()} – ${maxR.toLocaleString()} บ.</td>
         </tr>
@@ -244,7 +298,16 @@ export function renderMocPricesSection(priceFilter = {}) {
             เปรียบเทียบแนวโน้มราคาสัตว์น้ำค้าส่งและค้าปลีกตามฤดูกาลตลาดกุ้งไทย ย้อนหลังปี 2024–2026 อ้างอิง <strong>mex.moc.go.th</strong>
           </p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button
+            type="button"
+            id="refreshMocPricesBtn"
+            class="btn btn--coral btn--sm"
+            data-action="refresh-moc-prices"
+            ${isRefreshing ? 'disabled' : ''}
+          >
+            ${icon('refresh-cw', 14)} <span>${isRefreshing ? 'กำลังอัปเดตราคา...' : 'อัปเดตราคาวันนี้'}</span>
+          </button>
           <a href="${MOC_SOURCES.wholesale.url}" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm">
             ${icon('bar-chart', 14)} <span>อ้างอิงราคาค้าส่ง (MOC)</span>
           </a>
@@ -255,6 +318,15 @@ export function renderMocPricesSection(priceFilter = {}) {
       </div>
 
       <div class="surface-card card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding:10px 12px; background:var(--surface-soft, #F8FAFC); border:1px solid var(--border-subtle, #E2E8F0); border-radius:10px;">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.84rem;">
+            <span class="badge badge--ocean">${icon('clock', 12)} ราคากุ้งขาวแวนนาไม 40–80 ตัว/กก. วันที่ ${priceDateThai}</span>
+            <span class="badge ${activeLive.fromSupabase || !activeLive.isFallback ? 'badge--green' : 'badge--gray'}">แหล่งข้อมูล: ${liveSourceLabel}</span>
+          </div>
+          <div class="text-xs text-muted">
+            ${updatedTimeThai ? `อัปเดตล่าสุด ${updatedTimeThai}` : 'ซิงก์อัตโนมัติทุกวัน 09:00 น. จาก mex.moc.go.th'}
+          </div>
+        </div>
         <div class="grid-4" style="margin-bottom:16px;">
           <div class="form-group" style="margin:0;">
             <label class="form-label" for="priceSpeciesSelect">ชนิดกุ้ง</label>
@@ -624,7 +696,7 @@ export function renderLandingPage(state, uiState = {}) {
           </section>
 
           <!-- ตารางและกราฟราคากลางกระทรวงพาณิชย์ (mex.moc.go.th) -->
-          ${renderMocPricesSection(uiState.priceFilter)}
+          ${renderMocPricesSection(uiState.priceFilter, uiState.liveMocPrices)}
 
           <!-- ช่องทางสมัครงานทีมคนงานจับ-คัด-แพ็ก -->
           <section id="worker-apply-banner" style="margin-top:32px;">

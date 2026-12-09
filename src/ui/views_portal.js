@@ -571,7 +571,7 @@ function renderBuyerTab(state, user, tab, uiContext) {
   const myDeals = state.deals.filter((d) => d.buyerId === user.id);
 
   if (tab === 'moc_prices') {
-    return renderMocPricesSection(uiContext.priceFilter);
+    return renderMocPricesSection(uiContext.priceFilter, uiContext.liveMocPrices);
   }
 
   if (tab === 'marketplace') {

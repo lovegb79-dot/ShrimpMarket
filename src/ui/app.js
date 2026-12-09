@@ -44,7 +44,10 @@ import {
   submitWorkerApplicationInDb,
   syncFromSupabase,
   subscribeToRealtimeChanges,
+  fetchLiveMocPricesFromSupabase,
+  syncLiveMocPricesFromSource,
 } from '../services/db.js';
+import { DEFAULT_LIVE_WHITELEG_PRICES } from '../data/mocPrices.js';
 import { icon } from './icons.js';
 import { HERO_MOTION_SLIDES, renderLandingPage } from './views_landing.js';
 import { getMenusForUser, renderPortalContent } from './views_portal.js';
@@ -62,6 +65,11 @@ const uiState = {
     search: '',
   },
   priceFilter: { speciesId: 'whiteleg', period: 'monthly', year: 'all', mode: 'wholesale' },
+  liveMocPrices: {
+    ...DEFAULT_LIVE_WHITELEG_PRICES,
+    loading: false,
+    fromSupabase: false,
+  },
   pendingLotAction: null,
   selectedLotId: null,
   orderDraft: {},
@@ -1038,6 +1046,8 @@ function bindEvents() {
     } else if (action === 'open-admin-login') {
       e.preventDefault();
       openAdminLoginModal();
+    } else if (action === 'refresh-moc-prices') {
+      handleRefreshMocPrices();
     } else if (action === 'calc-lot') {
       const lot = state.lots.find((l) => l.id === actionEl.dataset.lotId);
       if (lot) {
@@ -1493,6 +1503,65 @@ function bindEvents() {
   });
 }
 
+async function loadLiveMocPrices() {
+  const res = await fetchLiveMocPricesFromSupabase();
+  if (res && Array.isArray(res.rows) && res.rows.length > 0) {
+    uiState.liveMocPrices = {
+      ...uiState.liveMocPrices,
+      priceDate: res.priceDate,
+      updatedAt: res.updatedAt,
+      source: res.source,
+      isFallback: Boolean(res.isFallback),
+      fromSupabase: Boolean(res.fromSupabase),
+      rows: res.rows,
+      loading: false,
+    };
+    renderApp();
+  }
+  return res;
+}
+
+async function handleRefreshMocPrices() {
+  if (uiState.liveMocPrices.loading) return;
+  uiState.liveMocPrices = { ...uiState.liveMocPrices, loading: true };
+  renderApp();
+
+  try {
+    const res = await syncLiveMocPricesFromSource();
+    if (res && Array.isArray(res.rows) && res.rows.length > 0) {
+      uiState.liveMocPrices = {
+        ...uiState.liveMocPrices,
+        priceDate: res.priceDate || uiState.liveMocPrices.priceDate,
+        updatedAt: res.updatedAt || new Date().toISOString(),
+        source: res.source || 'mex.moc.go.th',
+        isFallback: Boolean(res.isFallback),
+        fromSupabase: Boolean(res.fromSupabase),
+        rows: res.rows,
+        loading: false,
+      };
+      if (res.ok && !res.fallbackUsed && res.source === 'mex.moc.go.th') {
+        showToast(
+          res.savedToSupabase
+            ? 'อัปเดตราคากุ้งขาววันนี้จาก mex.moc.go.th และบันทึกลง Supabase แล้ว'
+            : 'ดึงราคากุ้งขาววันนี้จาก mex.moc.go.th เรียบร้อยแล้ว',
+          'success'
+        );
+      } else if (res.fromSupabase) {
+        showToast('ดึงราคากุ้งขาวล่าสุดจากฐานข้อมูล Supabase เรียบร้อยแล้ว', 'info');
+      } else {
+        showToast('ไม่สามารถเชื่อมต่อ mex.moc.go.th ได้ในขณะนี้ แสดงราคาล่าสุดที่มีในระบบ', 'info');
+      }
+    } else {
+      uiState.liveMocPrices = { ...uiState.liveMocPrices, loading: false };
+      showToast('ไม่สามารถอัปเดตราคาได้ในขณะนี้', 'danger');
+    }
+  } catch {
+    uiState.liveMocPrices = { ...uiState.liveMocPrices, loading: false };
+    showToast('เกิดข้อผิดพลาดระหว่างอัปเดตราคา กรุณาลองใหม่', 'danger');
+  }
+  renderApp();
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
     bindEvents();
@@ -1512,7 +1581,13 @@ if (typeof document !== 'undefined') {
     syncFromSupabase().then((res) => {
       if (res.ok && res.updated) renderApp();
     });
+    loadLiveMocPrices();
     subscribeToRealtimeChanges((table) => {
+      if (table === 'moc_shrimp_prices') {
+        loadLiveMocPrices();
+        showToast('อัปเดตราคากุ้งขาวแวนนาไมล่าสุดจาก Supabase แบบ Real-time', 'info');
+        return;
+      }
       renderApp();
       showToast(`อัปเดตข้อมูลแบบ Real-time จากระบบกลาง (${table})`, 'info');
     });

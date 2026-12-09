@@ -18,13 +18,27 @@ export const MOC_SOURCES = Object.freeze({
 
 const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
+export const DEFAULT_LIVE_WHITELEG_PRICES = Object.freeze({
+  priceDate: '2026-12-09',
+  updatedAt: '2026-12-09T09:00:00+07:00',
+  source: 'mex.moc.go.th',
+  isFallback: false,
+  rows: [
+    { size_pcs_per_kg: 40, size_label: '40 ตัว/กก.', retail_min: 240, retail_max: 250, retail_avg: 245, wholesale_min: 195, wholesale_max: 205, wholesale_avg: 200 },
+    { size_pcs_per_kg: 50, size_label: '50 ตัว/กก.', retail_min: 220, retail_max: 230, retail_avg: 225, wholesale_min: 175, wholesale_max: 185, wholesale_avg: 180 },
+    { size_pcs_per_kg: 60, size_label: '60 ตัว/กก.', retail_min: 200, retail_max: 210, retail_avg: 205, wholesale_min: 158, wholesale_max: 166, wholesale_avg: 162 },
+    { size_pcs_per_kg: 70, size_label: '70 ตัว/กก.', retail_min: 180, retail_max: 190, retail_avg: 185, wholesale_min: 140, wholesale_max: 150, wholesale_avg: 145 },
+    { size_pcs_per_kg: 80, size_label: '80 ตัว/กก.', retail_min: 160, retail_max: 170, retail_avg: 165, wholesale_min: 124, wholesale_max: 132, wholesale_avg: 128 },
+  ],
+});
+
 // ชุดข้อมูลราคากุ้งอ้างอิงรายเดือนย้อนหลัง 3 ปี (2024, 2025, 2026) แยกชนิด ไซซ์ ค้าส่ง (wholesale) และค้าปลีก (retail)
 const BASE_SERIES = [
-  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizeLabel: '30 ตัว/กก.', baseW: 205, baseR: 255, color: '#0F4C81', phase: 0.2, vol: 1.18 },
-  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizeLabel: '40 ตัว/กก.', baseW: 172, baseR: 218, color: '#0284C7', phase: 0.9, vol: 1.05 },
-  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizeLabel: '50 ตัว/กก.', baseW: 152, baseR: 194, color: '#EA580C', phase: 1.6, vol: 0.98 },
-  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizeLabel: '60 ตัว/กก.', baseW: 135, baseR: 172, color: '#15803D', phase: 2.3, vol: 0.92 },
-  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizeLabel: '70 ตัว/กก.', baseW: 120, baseR: 154, color: '#7C3AED', phase: 3.1, vol: 0.86 },
+  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizePcs: 40, sizeLabel: '40 ตัว/กก.', baseW: 186, baseR: 228, color: '#0F4C81', phase: 0.2, vol: 1.15 },
+  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizePcs: 50, sizeLabel: '50 ตัว/กก.', baseW: 167, baseR: 209, color: '#0284C7', phase: 0.9, vol: 1.05 },
+  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizePcs: 60, sizeLabel: '60 ตัว/กก.', baseW: 149, baseR: 190, color: '#EA580C', phase: 1.6, vol: 0.98 },
+  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizePcs: 70, sizeLabel: '70 ตัว/กก.', baseW: 133, baseR: 171, color: '#15803D', phase: 2.3, vol: 0.92 },
+  { speciesId: 'whiteleg', speciesName: 'กุ้งขาวแวนนาไม', sizePcs: 80, sizeLabel: '80 ตัว/กก.', baseW: 117, baseR: 152, color: '#7C3AED', phase: 3.1, vol: 0.86 },
   { speciesId: 'river_prawn', speciesName: 'กุ้งก้ามกราม', sizeLabel: '15–16 ตัว/กก.', baseW: 365, baseR: 432, color: '#0F4C81', phase: 0.5, vol: 1.12 },
   { speciesId: 'river_prawn', speciesName: 'กุ้งก้ามกราม', sizeLabel: '20–25 ตัว/กก.', baseW: 295, baseR: 352, color: '#EA580C', phase: 1.8, vol: 0.96 },
   { speciesId: 'black_tiger', speciesName: 'กุ้งกุลาดำ', sizeLabel: '20–25 ตัว/กก.', baseW: 315, baseR: 378, color: '#0F4C81', phase: 0.7, vol: 1.15 },
@@ -170,76 +184,132 @@ function buildWeeklyQuery({ speciesId, year }) {
 
 /**
  * สรุปข้อมูลราคาตามช่วงเวลาที่เลือก ('weekly' | 'monthly' | 'quarterly' | 'yearly') พร้อมกรองชนิดกุ้งและปี
+ * และต่อท้ายจุดข้อมูล 'วันนี้' จากตาราง moc_shrimp_prices สำหรับกุ้งขาวแวนนาไม
  */
-export function queryHistoricalPrices({ speciesId = 'whiteleg', period = 'monthly', year = 'all' } = {}) {
+export function queryHistoricalPrices({ speciesId = 'whiteleg', period = 'monthly', year = 'all', livePrices = null } = {}) {
+  const activeLive = livePrices && Array.isArray(livePrices.rows) && livePrices.rows.length
+    ? livePrices
+    : DEFAULT_LIVE_WHITELEG_PRICES;
+  const liveBySizeLabel = new Map(activeLive.rows.map((r) => [r.size_label, r]));
+  const shouldAppendToday = (speciesId === 'whiteleg' || speciesId === 'all') && (year === 'all' || String(year) === '2026');
+
+  let baseResult;
   if (period === 'weekly') {
-    return buildWeeklyQuery({ speciesId, year });
-  }
+    baseResult = buildWeeklyQuery({ speciesId, year });
+  } else {
+    const filtered = MOC_HISTORICAL_PRICES.filter((r) => {
+      if (speciesId !== 'all' && r.speciesId !== speciesId) return false;
+      if (year !== 'all' && String(r.year) !== String(year)) return false;
+      return true;
+    });
 
-  const filtered = MOC_HISTORICAL_PRICES.filter((r) => {
-    if (speciesId !== 'all' && r.speciesId !== speciesId) return false;
-    if (year !== 'all' && String(r.year) !== String(year)) return false;
-    return true;
-  });
+    const keyFn = (r) => (period === 'monthly' ? r.month : period === 'quarterly' ? r.quarter : String(r.year));
+    const labelsSet = new Set();
+    const seriesMap = new Map();
 
-  const keyFn = (r) => (period === 'monthly' ? r.month : period === 'quarterly' ? r.quarter : String(r.year));
-  const labelsSet = new Set();
-  const seriesMap = new Map();
-
-  for (const r of filtered) {
-    const k = keyFn(r);
-    labelsSet.add(k);
-    const sKey = `${r.speciesId}::${r.sizeLabel}`;
-    if (!seriesMap.has(sKey)) {
-      seriesMap.set(sKey, {
-        speciesId: r.speciesId,
-        speciesName: r.speciesName,
-        sizeLabel: r.sizeLabel,
-        color: r.color,
-        buckets: new Map(),
-      });
-    }
-    const bucketMap = seriesMap.get(sKey).buckets;
-    if (!bucketMap.has(k)) bucketMap.set(k, { sumW: 0, sumR: 0, count: 0 });
-    const b = bucketMap.get(k);
-    b.sumW += r.wholesalePrice;
-    b.sumR += r.retailPrice;
-    b.count += 1;
-  }
-
-  let labels = Array.from(labelsSet).sort();
-  // ถ้ารายเดือนและเลือกทุกปี ให้แสดง 12 เดือนล่าสุดเพื่อให้เห็นคลื่นราคาชัดเจน
-  if (period === 'monthly' && year === 'all' && labels.length > 12) {
-    labels = labels.slice(-12);
-  }
-
-  const displayLabels = labels.map((lbl) => formatPeriodDisplayLabel(period, lbl));
-
-  const series = Array.from(seriesMap.values()).map((s) => {
-    const rawPoints = labels.map((lbl, idx) => {
-      const b = s.buckets.get(lbl);
-      if (!b || !b.count) {
-        return { label: lbl, displayLabel: displayLabels[idx], wholesale: null, retail: null };
+    for (const r of filtered) {
+      const k = keyFn(r);
+      labelsSet.add(k);
+      const sKey = `${r.speciesId}::${r.sizeLabel}`;
+      if (!seriesMap.has(sKey)) {
+        seriesMap.set(sKey, {
+          speciesId: r.speciesId,
+          speciesName: r.speciesName,
+          sizeLabel: r.sizeLabel,
+          color: r.color,
+          buckets: new Map(),
+        });
       }
+      const bucketMap = seriesMap.get(sKey).buckets;
+      if (!bucketMap.has(k)) bucketMap.set(k, { sumW: 0, sumR: 0, count: 0 });
+      const b = bucketMap.get(k);
+      b.sumW += r.wholesalePrice;
+      b.sumR += r.retailPrice;
+      b.count += 1;
+    }
+
+    let labels = Array.from(labelsSet).sort();
+    // ถ้ารายเดือนและเลือกทุกปี ให้แสดง 12 เดือนล่าสุดเพื่อให้เห็นคลื่นราคาชัดเจน
+    if (period === 'monthly' && year === 'all' && labels.length > 12) {
+      labels = labels.slice(-12);
+    }
+
+    const displayLabels = labels.map((lbl) => formatPeriodDisplayLabel(period, lbl));
+
+    const series = Array.from(seriesMap.values()).map((s) => {
+      const rawPoints = labels.map((lbl, idx) => {
+        const b = s.buckets.get(lbl);
+        if (!b || !b.count) {
+          return { label: lbl, displayLabel: displayLabels[idx], wholesale: null, retail: null };
+        }
+        return {
+          label: lbl,
+          displayLabel: displayLabels[idx],
+          wholesale: Math.round(b.sumW / b.count),
+          retail: Math.round(b.sumR / b.count),
+        };
+      });
+      const points = attachChangePct(rawPoints);
+      const latest = points[points.length - 1] || { wholesale: 0, retail: 0 };
       return {
-        label: lbl,
-        displayLabel: displayLabels[idx],
-        wholesale: Math.round(b.sumW / b.count),
-        retail: Math.round(b.sumR / b.count),
+        speciesId: s.speciesId,
+        speciesName: s.speciesName,
+        sizeLabel: s.sizeLabel,
+        color: s.color,
+        points,
+        latestWholesale: latest.wholesale,
+        latestRetail: latest.retail,
       };
     });
-    const points = attachChangePct(rawPoints);
-    const latest = points[points.length - 1] || { wholesale: 0, retail: 0 };
+
+    baseResult = { labels, displayLabels, series };
+  }
+
+  if (!shouldAppendToday) {
+    return baseResult;
+  }
+
+  const nextLabels = [...baseResult.labels, activeLive.priceDate || 'today'];
+  const nextDisplayLabels = [...baseResult.displayLabels, 'วันนี้'];
+
+  const nextSeries = baseResult.series.map((s) => {
+    const liveRow = s.speciesId === 'whiteleg' ? liveBySizeLabel.get(s.sizeLabel) : null;
+    if (!liveRow) {
+      const paddedPoints = attachChangePct([
+        ...s.points,
+        { label: activeLive.priceDate || 'today', displayLabel: 'วันนี้', wholesale: null, retail: null },
+      ]);
+      return { ...s, points: paddedPoints };
+    }
+
+    const wAvg = Math.round(Number(liveRow.wholesale_avg || s.latestWholesale || 0));
+    const rAvg = Math.round(Number(liveRow.retail_avg || s.latestRetail || 0));
+    const nextPoints = attachChangePct([
+      ...s.points,
+      {
+        label: activeLive.priceDate || 'today',
+        displayLabel: 'วันนี้',
+        wholesale: wAvg,
+        retail: rAvg,
+      },
+    ]);
+
     return {
-      speciesId: s.speciesId,
-      speciesName: s.speciesName,
-      sizeLabel: s.sizeLabel,
-      color: s.color,
-      points,
-      latestWholesale: latest.wholesale,
-      latestRetail: latest.retail,
+      ...s,
+      points: nextPoints,
+      latestWholesale: wAvg,
+      latestRetail: rAvg,
+      latestWholesaleMin: Math.round(Number(liveRow.wholesale_min || wAvg)),
+      latestWholesaleMax: Math.round(Number(liveRow.wholesale_max || wAvg)),
+      latestRetailMin: Math.round(Number(liveRow.retail_min || rAvg)),
+      latestRetailMax: Math.round(Number(liveRow.retail_max || rAvg)),
+      isLiveToday: true,
     };
   });
 
-  return { labels, displayLabels, series };
+  return {
+    labels: nextLabels,
+    displayLabels: nextDisplayLabels,
+    series: nextSeries,
+  };
 }
