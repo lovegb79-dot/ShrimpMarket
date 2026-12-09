@@ -19,6 +19,7 @@ import {
   saveLineOAuthState,
   buildLineLoginAuthorizeUrl,
   verifyAndCompleteLineLogin,
+  completeLineOnboardingRegistration,
 } from '../core/auth.js';
 import {
   submitFarmApdVerification,
@@ -50,6 +51,7 @@ import {
   subscribeToRealtimeChanges,
   fetchLiveMocPricesFromSupabase,
   syncLiveMocPricesFromSource,
+  saveLineOnboardingToSupabase,
 } from '../services/db.js';
 import { DEFAULT_LIVE_WHITELEG_PRICES } from '../data/mocPrices.js';
 import { icon } from './icons.js';
@@ -76,6 +78,7 @@ const uiState = {
     fromSupabase: false,
   },
   pendingLotAction: null,
+  pendingLineProfile: null,
   selectedLotId: null,
   orderDraft: {},
   crewFilters: { task: 'all', provinceId: 'all', district: '' },
@@ -1198,6 +1201,10 @@ function bindEvents() {
     if (e.target.id === 'filterColdChain') { uiState.filters.coldChainType = e.target.value; renderApp(); }
     if (e.target.id === 'crewFilterTask') { uiState.crewFilters.task = e.target.value; renderApp(); }
     if (e.target.id === 'crewFilterProvince') { uiState.crewFilters.provinceId = e.target.value; renderApp(); }
+    if (e.target.id === 'lineRegRole') {
+      const box = document.getElementById('lineRegRoleExtra');
+      if (box) box.innerHTML = renderLineRoleExtraFields(e.target.value);
+    }
     if (e.target.closest('#buyerPdpOrderForm')) {
       uiState.orderDraft = {
         volumeKg: document.getElementById('pdpOrderVol')?.value,
@@ -1283,6 +1290,44 @@ function bindEvents() {
         resumePendingLotAction(res.user);
       } else {
         showAuthError(res.error);
+      }
+    } else if (form.id === 'lineOnboardingForm') {
+      e.preventDefault();
+      const pending = uiState.pendingLineProfile || {};
+      const payload = {
+        userId: pending.userId || null,
+        lineUserId: document.getElementById('lineRegLineUserId')?.value || pending.lineUserId || '',
+        role: document.getElementById('lineRegRole')?.value || '',
+        name: document.getElementById('lineRegName')?.value || '',
+        phone: document.getElementById('lineRegPhone')?.value || '',
+        email: document.getElementById('lineRegEmail')?.value || '',
+        provinceId: document.getElementById('lineRegProvince')?.value || 'chachoengsao',
+        district: document.getElementById('lineRegDistrict')?.value || '',
+        companyName: document.getElementById('lineRegCompanyName')?.value || '',
+        jorsorkor13: document.getElementById('lineRegJorsorkor13')?.value || '',
+        sampleApdNo: document.getElementById('lineRegApdNo')?.value || '',
+        crewName: document.getElementById('lineRegCrewName')?.value || '',
+        headcount: document.getElementById('lineRegHeadcount')?.value || 6,
+        transportName: document.getElementById('lineRegTransportName')?.value || '',
+        coldChainType: document.getElementById('lineRegColdType')?.value || 'chilled',
+      };
+      const res = completeLineOnboardingRegistration(payload);
+      if (res.ok) {
+        saveLineOnboardingToSupabase({ ...payload, userId: res.user.id });
+        uiState.pendingLineProfile = null;
+        closeModal();
+        uiState.activeTab = null;
+        showToast(`ลงทะเบียนและเข้าสู่ระบบด้วย LINE สำเร็จ: ${res.user.name}`, 'success');
+        renderApp();
+        resumePendingLotAction(res.user);
+      } else {
+        const errBox = document.getElementById('lineOnboardingErrorBox');
+        if (errBox) {
+          errBox.textContent = res.error;
+          errBox.hidden = false;
+        } else {
+          showToast(res.error, 'danger');
+        }
       }
     } else if (form.id === 'workerApplicationForm') {
       e.preventDefault();
@@ -1586,6 +1631,140 @@ function startLineOAuthLogin() {
   }
 }
 
+function renderLineRoleExtraFields(role) {
+  if (role === 'farmer') {
+    return `
+      <div style="padding:12px; margin-bottom:12px; background:var(--bg-page, #F8FAFC); border:1px solid var(--border-subtle, #E2E8F0); border-radius:12px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--ocean-dark, #0F4C81); margin-bottom:10px;">ข้อมูลเฉพาะเกษตรกร / ฟาร์มกุ้ง</div>
+        <div class="form-group">
+          <label class="form-label" for="lineRegDistrict">อำเภอที่ตั้งฟาร์ม</label>
+          <input id="lineRegDistrict" class="form-control" placeholder="เช่น บางปะกง, พานทอง" />
+        </div>
+        <div class="grid-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="lineRegJorsorkor13">เลขทะเบียนเกษตรกร จสก. 13 หลัก (ไม่บังคับ)</label>
+            <input id="lineRegJorsorkor13" class="form-control" maxlength="13" placeholder="เช่น 1240500123456" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="lineRegApdNo">เลขที่เอกสาร APD ตัวอย่าง (ไม่บังคับ)</label>
+            <input id="lineRegApdNo" class="form-control" placeholder="เช่น APD-69-004812" />
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  if (role === 'buyer') {
+    return `
+      <div style="padding:12px; margin-bottom:12px; background:var(--bg-page, #F8FAFC); border:1px solid var(--border-subtle, #E2E8F0); border-radius:12px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--ocean-dark, #0F4C81); margin-bottom:10px;">ข้อมูลเฉพาะผู้ซื้อ / ร้านอาหาร / โรงแรม</div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="lineRegCompanyName">ชื่อร้านอาหาร / โรงแรม / บริษัท (ไม่บังคับ)</label>
+          <input id="lineRegCompanyName" class="form-control" placeholder="เช่น ร้านอาหารทะเลสด หรือ บจก. ซีฟู้ด มาร์เก็ต" />
+        </div>
+      </div>
+    `;
+  }
+  if (role === 'crew_leader') {
+    return `
+      <div style="padding:12px; margin-bottom:12px; background:var(--bg-page, #F8FAFC); border:1px solid var(--border-subtle, #E2E8F0); border-radius:12px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--ocean-dark, #0F4C81); margin-bottom:10px;">ข้อมูลเฉพาะหัวหน้าทีมจับ-คัด-แพ็ก</div>
+        <div class="grid-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="lineRegCrewName">ชื่อทีมคนงาน (ไม่บังคับ)</label>
+            <input id="lineRegCrewName" class="form-control" placeholder="เช่น ทีมจับกุ้งบางปะกง โปร" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="lineRegHeadcount">จำนวนสมาชิกในทีม (คน)</label>
+            <input id="lineRegHeadcount" class="form-control" type="number" min="1" max="50" value="6" />
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  if (role === 'transport_provider') {
+    return `
+      <div style="padding:12px; margin-bottom:12px; background:var(--bg-page, #F8FAFC); border:1px solid var(--border-subtle, #E2E8F0); border-radius:12px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--ocean-dark, #0F4C81); margin-bottom:10px;">ข้อมูลเฉพาะผู้ให้บริการขนส่งห้องเย็น</div>
+        <div class="grid-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="lineRegTransportName">ชื่อบริษัท / รถห้องเย็น (ไม่บังคับ)</label>
+            <input id="lineRegTransportName" class="form-control" placeholder="เช่น อีสเทิร์น โคลด์เชน เอ็กซ์เพรส" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="lineRegColdType">ประเภทห้องเย็นที่ให้บริการ</label>
+            <select id="lineRegColdType" class="form-control">
+              <option value="chilled">แช่เย็น (Chilled 2–8°C)</option>
+              <option value="frozen">แช่แข็ง (Frozen -18°C)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  return '';
+}
+
+function openLineOnboardingModal(lineProfile = {}) {
+  const state = getState();
+  const safeName = String(lineProfile.displayName || '').replace(/"/g, '&quot;');
+  const safePhone = String(lineProfile.phone || '').replace(/"/g, '&quot;');
+  const safeEmail = String(lineProfile.email || '').replace(/"/g, '&quot;');
+  const safeLineId = String(lineProfile.lineUserId || '').replace(/"/g, '&quot;');
+
+  const html = `
+    <div class="alert alert--info" style="margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+      ${icon('shield-check', 16)}
+      <span>ยืนยันตัวตนผ่าน LINE เรียบร้อยแล้ว กรุณาเลือกบทบาทและกรอกข้อมูลเพิ่มเติมเพื่อเริ่มใช้งาน (ไม่ต้องตั้งรหัสผ่าน)</span>
+    </div>
+
+    <div id="lineOnboardingErrorBox" class="alert alert--danger" hidden></div>
+
+    <form id="lineOnboardingForm">
+      <input type="hidden" id="lineRegLineUserId" value="${safeLineId}" />
+
+      <div class="form-group">
+        <label class="form-label" for="lineRegRole">เลือกบทบาทการใช้งาน</label>
+        <select id="lineRegRole" class="form-control" required>
+          <option value="">-- กรุณาเลือกบทบาทการใช้งาน --</option>
+          <option value="farmer">เกษตรกร / ฟาร์มกุ้ง (Farmer)</option>
+          <option value="buyer">ผู้ซื้อ / ร้านอาหาร / โรงแรม / แพ (Buyer)</option>
+          <option value="crew_leader">หัวหน้าทีมคนงานจับ-คัด-แพ็ก (Crew Leader)</option>
+          <option value="transport_provider">ผู้ให้บริการขนส่งห้องเย็น (Transport Provider)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="lineRegName">ชื่อ-นามสกุล หรือชื่อฟาร์ม/กิจการ</label>
+        <input id="lineRegName" class="form-control" value="${safeName}" required placeholder="เช่น ฟาร์มกุ้งฉะเชิงเทรา หรือ คุณสมชาย" />
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="lineRegPhone">เบอร์โทรศัพท์ติดต่อ</label>
+          <input id="lineRegPhone" class="form-control" type="tel" value="${safePhone}" required placeholder="08x-xxx-xxxx" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="lineRegEmail">อีเมล (ไม่บังคับ)</label>
+          <input id="lineRegEmail" class="form-control" type="email" value="${safeEmail}" placeholder="เว้นว่างได้หากไม่ระบุ" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="lineRegProvince">จังหวัด</label>
+        ${renderProvinceCombobox({ id: 'lineRegProvince', provinces: state.provinces, selectedId: 'chachoengsao' })}
+      </div>
+
+      <div id="lineRegRoleExtra"></div>
+
+      <button type="submit" class="btn btn--coral btn--block">
+        ${icon('check-circle', 16)} <span>ยืนยันลงทะเบียนและเข้าสู่ระบบ</span>
+      </button>
+    </form>
+  `;
+
+  openModal('ลงทะเบียนข้อมูลเพิ่มเติมสำหรับผู้ใช้ LINE', html);
+}
+
 function handleLineLoginCallbackIfPresent() {
   if (typeof window === 'undefined' || !window.location) return false;
   const params = new URLSearchParams(window.location.search || '');
@@ -1596,10 +1775,13 @@ function handleLineLoginCallbackIfPresent() {
   const res = verifyAndCompleteLineLogin({
     returnedState: params.get('state'),
     lineLoginStatus: params.get('line_login'),
+    onboardingRequired: params.get('onboarding_required') === '1',
     userId: params.get('user_id'),
     lineId: params.get('line_id'),
     displayName: params.get('display_name'),
     role: params.get('role'),
+    phone: params.get('phone'),
+    email: params.get('email'),
     error: params.get('error'),
   });
 
@@ -1626,6 +1808,14 @@ function handleLineLoginCallbackIfPresent() {
         `
       );
     }
+    return true;
+  }
+
+  // ผู้ใช้ใหม่หรือยังไม่ได้เลือกบทบาท -> เปิด Modal ลงทะเบียนข้อมูลเพิ่มเติมทันที (ไม่ default เป็น buyer)
+  if (res.needsOnboarding) {
+    uiState.pendingLineProfile = res.lineProfile;
+    renderApp();
+    openLineOnboardingModal(res.lineProfile);
     return true;
   }
 

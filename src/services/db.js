@@ -1140,3 +1140,69 @@ export async function syncLiveMocPricesFromSource() {
     endpointUnavailable: true,
   };
 }
+
+
+/**
+ * บันทึกข้อมูลลงทะเบียนเพิ่มเติมของผู้ใช้ LINE ลง Supabase (public.users + public.user_roles + public.admin_logs)
+ * ผ่าน Netlify Function (/.netlify/functions/line-complete-registration) พร้อม fallback ตรงเข้า Supabase Client
+ */
+export async function saveLineOnboardingToSupabase(payload = {}) {
+  const reqBody = {
+    line_user_id: payload.lineUserId || payload.lineId || '',
+    display_name: payload.name || payload.displayName || '',
+    role: payload.role || '',
+    phone: payload.phone || '',
+    email: payload.email || '',
+    province_id: payload.provinceId || 'chachoengsao',
+    district: payload.district || '',
+    company_name: payload.companyName || '',
+    jorsorkor13: payload.jorsorkor13 || '',
+    sample_apd_no: payload.sampleApdNo || '',
+    crew_name: payload.crewName || '',
+    headcount: payload.headcount || 6,
+    transport_name: payload.transportName || '',
+    cold_chain_type: payload.coldChainType || 'chilled',
+  };
+
+  if (typeof fetch === 'function') {
+    try {
+      const res = await fetch('/.netlify/functions/line-complete-registration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(reqBody),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.ok) {
+          return { ok: true, via: 'netlify_function', user: data.user || null };
+        }
+      }
+    } catch {
+      // Fallback ไปบันทึกผ่าน Supabase Client โดยตรง
+    }
+  }
+
+  const client = getSupabaseClient();
+  if (!client) return { ok: false, via: 'local_only' };
+  try {
+    const userUuid = ensureUuid(payload.userId || `line_${reqBody.line_user_id}`);
+    const provUuid = LOCATION_CODE_TO_UUID[reqBody.province_id] || LOCATION_CODE_TO_UUID.chachoengsao;
+    await client.from('users').upsert([{
+      id: userUuid,
+      display_name: reqBody.display_name,
+      email: reqBody.email || null,
+      phone: reqBody.phone || null,
+      line_id: reqBody.line_user_id,
+      province_id: provUuid,
+      is_active: true,
+      pdpa_consent_at: new Date().toISOString(),
+      is_sample: false,
+      updated_at: new Date().toISOString(),
+    }]);
+    await client.from('user_roles').insert([{ user_id: userUuid, role: reqBody.role }]).catch(() => {});
+    logAdminEventToSupabase(userUuid, 'LINE_ONBOARDING_REGISTER', 'users', `role=${reqBody.role} line=${reqBody.line_user_id}`);
+    return { ok: true, via: 'supabase_client', user: { id: userUuid } };
+  } catch (err) {
+    return { ok: false, via: 'local_only', error: String(err?.message || err) };
+  }
+}

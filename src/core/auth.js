@@ -484,16 +484,21 @@ export function buildLineLoginAuthorizeUrl(stateValue) {
 }
 
 /**
- * ตรวจสอบค่า state ที่กลับมาจาก LINE Callback และดำเนินการเข้าสู่ระบบตาม Role
- * หากค่า state ไม่ตรงกัน จะปฏิเสธการเข้าสู่ระบบและบันทึกเหตุการณ์ความปลอดภัยทันที
+ * ตรวจสอบค่า state ที่กลับมาจาก LINE Callback และตรวจสอบสถานะผู้ใช้
+ * - หากค่า state ไม่ตรงกัน -> ปฏิเสธการเข้าสู่ระบบและบันทึก Log ความปลอดภัยทันที
+ * - หากเป็นผู้ใช้งานเก่าที่มี role ครบแล้ว -> เข้าสู่ระบบและพาไปยัง Dashboard ตาม Role ทันที
+ * - หากเป็นผู้ใช้ใหม่หรือยังไม่มี role -> ห้าม default เป็น buyer ให้ส่ง needsOnboarding: true เพื่อเปิดฟอร์มลงทะเบียนเพิ่มเติม
  */
 export function verifyAndCompleteLineLogin({
   returnedState,
   lineLoginStatus,
+  onboardingRequired = false,
   userId,
   lineId,
   displayName,
   role,
+  phone,
+  email,
   error,
 } = {}) {
   const state = getState();
@@ -531,29 +536,50 @@ export function verifyAndCompleteLineLogin({
     };
   }
 
-  const cleanLineId = String(lineId || userId || '').trim();
-  const cleanName = String(displayName || 'ผู้ใช้ LINE').trim();
-  const allowedFrontRoles = ['farmer', 'buyer', 'crew_leader', 'transport_provider'];
-  const safeRole = allowedFrontRoles.includes(role) ? role : 'buyer';
+  const cleanLineId = String(lineId || '').trim();
+  const cleanName = String(displayName || '').trim();
+  const allowedRoles = ['farmer', 'buyer', 'crew_leader', 'transport_provider', 'admin', 'super_admin'];
 
-  let user = state.users.find(
+  let existingUser = state.users.find(
     (u) =>
       (userId && u.id === userId) ||
       (cleanLineId && u.lineId && String(u.lineId) === cleanLineId)
   );
 
-  if (!user) {
+  const resolvedRole = allowedRoles.includes(role)
+    ? role
+    : existingUser && allowedRoles.includes(existingUser.role)
+    ? existingUser.role
+    : null;
+
+  // หากยังไม่มีข้อมูลในระบบ หรือยังไม่มี role -> ห้าม default เป็น buyer ให้เปิดฟอร์มลงทะเบียนเพิ่มเติมทันที
+  const mustOnboard = Boolean(onboardingRequired) || !resolvedRole;
+  if (mustOnboard) {
+    return {
+      ok: true,
+      needsOnboarding: true,
+      lineProfile: {
+        userId: userId || existingUser?.id || null,
+        lineUserId: cleanLineId || userId || '',
+        displayName: cleanName || existingUser?.name || '',
+        phone: String(phone || existingUser?.phone || '').trim(),
+        email: String(email || existingUser?.email || '').trim(),
+      },
+    };
+  }
+
+  if (!existingUser) {
     const newId = userId || uid('usr_line');
-    user = {
+    existingUser = {
       id: newId,
       username: `line_${cleanLineId.slice(0, 12) || Date.now().toString(36)}`,
-      email: `${cleanLineId.slice(0, 16) || newId}@line.shrimpmarket.local`,
+      email: String(email || '').trim().toLowerCase() || '',
       passwordHash: hashPassword(generateLineOAuthState(), `line_${newId}`),
-      role: safeRole,
-      tier: safeRole === 'buyer' ? 'free' : undefined,
-      name: cleanName,
-      contactName: cleanName,
-      phone: '',
+      role: resolvedRole,
+      tier: resolvedRole === 'buyer' ? 'free' : undefined,
+      name: cleanName || 'ผู้ใช้ LINE',
+      contactName: cleanName || 'ผู้ใช้ LINE',
+      phone: String(phone || '').trim(),
       lineId: cleanLineId || newId,
       provinceId: 'chachoengsao',
       verified: false,
@@ -565,17 +591,147 @@ export function verifyAndCompleteLineLogin({
       authProvider: 'line',
       is_sample: false,
     };
-    state.users.push(user);
-  } else if (cleanName && user.name !== cleanName && user.authProvider === 'line') {
-    user.name = cleanName;
-    user.contactName = cleanName;
+    state.users.push(existingUser);
+  } else {
+    existingUser.role = resolvedRole;
+    if (cleanName && existingUser.authProvider === 'line') {
+      existingUser.name = cleanName;
+      existingUser.contactName = cleanName;
+    }
+    if (phone) existingUser.phone = String(phone).trim();
+    if (email) existingUser.email = String(email).trim().toLowerCase();
   }
 
   appendSecurityLog(
     state,
     'LINE_LOGIN_SUCCESS',
-    user.lineId || user.name,
-    `เข้าสู่ระบบด้วย LINE สำเร็จ (${user.role})`
+    existingUser.lineId || existingUser.name,
+    `เข้าสู่ระบบด้วย LINE สำเร็จ (${existingUser.role})`
+  );
+  saveState(state);
+
+  const token = encodeToken({ userId: existingUser.id, role: existingUser.role, issuedAt: Date.now() });
+  writeSessionToken(token);
+  return { ok: true, needsOnboarding: false, user: sanitizeUser(existingUser) };
+}
+
+/**
+ * บันทึกข้อมูลลงทะเบียนเพิ่มเติมของผู้ใช้ LINE (ไม่ต้องตั้งรหัสผ่าน, อีเมลไม่บังคับกรอก)
+ * และเปิดเซสชันเข้าสู่ระบบตามบทบาทที่เลือกทันที
+ */
+export function completeLineOnboardingRegistration({
+  userId,
+  lineUserId,
+  role,
+  name,
+  phone,
+  email = '',
+  provinceId = 'chachoengsao',
+  district = '',
+  companyName = '',
+  jorsorkor13 = '',
+  sampleApdNo = '',
+  crewName = '',
+  headcount = 6,
+  transportName = '',
+  coldChainType = 'chilled',
+} = {}) {
+  const allowedRoles = ['farmer', 'buyer', 'crew_leader', 'transport_provider'];
+  if (!allowedRoles.includes(role)) {
+    return { ok: false, error: 'กรุณาเลือกบทบาทการใช้งาน (Farmer, Buyer, Crew Leader หรือ Transport)' };
+  }
+
+  const cleanLineId = String(lineUserId || '').trim();
+  const cleanName = String(name || '').trim();
+  const cleanPhone = String(phone || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase(); // Optional (ไม่บังคับกรอก)
+
+  if (!cleanLineId) {
+    return { ok: false, error: 'ไม่พบข้อมูลบัญชี LINE กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง' };
+  }
+  if (cleanName.length < 2) {
+    return { ok: false, error: 'กรุณากรอกชื่อ-นามสกุล หรือชื่อฟาร์ม/กิจการ' };
+  }
+  if (cleanPhone.length < 8) {
+    return { ok: false, error: 'กรุณากรอกเบอร์โทรศัพท์ติดต่อที่ถูกต้อง' };
+  }
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: 'รูปแบบอีเมลไม่ถูกต้อง (หรือเว้นว่างไว้ได้หากไม่ต้องการระบุ)' };
+  }
+
+  const state = getState();
+  const provObj = state.provinces.find((p) => p.id === provinceId);
+  const provName = provObj ? provObj.nameTh : 'ฉะเชิงเทรา';
+
+  let user = state.users.find(
+    (u) => (userId && u.id === userId) || (u.lineId && String(u.lineId) === cleanLineId)
+  );
+
+  const displayName =
+    role === 'buyer' && companyName.trim()
+      ? companyName.trim()
+      : role === 'crew_leader' && crewName.trim()
+      ? crewName.trim()
+      : role === 'transport_provider' && transportName.trim()
+      ? transportName.trim()
+      : cleanName;
+
+  if (!user) {
+    const newId = userId || uid('usr_line');
+    user = {
+      id: newId,
+      username: `line_${cleanLineId.slice(0, 12) || Date.now().toString(36)}`,
+      email: cleanEmail,
+      passwordHash: hashPassword(generateLineOAuthState(), `line_${newId}`),
+      role,
+      tier: role === 'buyer' ? 'free' : undefined,
+      name: displayName,
+      contactName: cleanName,
+      phone: cleanPhone,
+      lineId: cleanLineId,
+      provinceId: provinceId || 'chachoengsao',
+      province: provName,
+      district: String(district || '').trim(),
+      coldChainType: coldChainType === 'frozen' ? 'frozen' : 'chilled',
+      apdSubmission:
+        role === 'farmer' && (jorsorkor13.trim() || sampleApdNo.trim())
+          ? { jorsorkor13: jorsorkor13.trim(), sampleApdNo: sampleApdNo.trim() }
+          : undefined,
+      headcount: role === 'crew_leader' ? Math.max(1, Number(headcount || 6)) : undefined,
+      verified: false,
+      rfqUsedThisMonth: 0,
+      hasUsedProPromo: false,
+      proRequestPending: false,
+      failedAttempts: 0,
+      lockedUntil: null,
+      authProvider: 'line',
+      is_sample: false,
+    };
+    state.users.push(user);
+  } else {
+    user.role = role;
+    user.tier = role === 'buyer' ? user.tier || 'free' : undefined;
+    user.name = displayName;
+    user.contactName = cleanName;
+    user.phone = cleanPhone;
+    user.email = cleanEmail;
+    user.lineId = cleanLineId;
+    user.provinceId = provinceId || 'chachoengsao';
+    user.province = provName;
+    user.district = String(district || '').trim();
+    user.coldChainType = coldChainType === 'frozen' ? 'frozen' : 'chilled';
+    user.authProvider = 'line';
+    if (role === 'farmer' && (jorsorkor13.trim() || sampleApdNo.trim())) {
+      user.apdSubmission = { jorsorkor13: jorsorkor13.trim(), sampleApdNo: sampleApdNo.trim() };
+    }
+  }
+
+  appendSecurityLog(
+    state,
+    'LINE_ONBOARDING_REGISTER_SUCCESS',
+    cleanLineId,
+    `ลงทะเบียนเพิ่มเติมและเข้าสู่ระบบด้วย LINE สำเร็จ (${role}: ${displayName})`,
+    true
   );
   saveState(state);
 

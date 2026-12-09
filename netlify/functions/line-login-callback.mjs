@@ -117,9 +117,11 @@ async function extractEmailFromIdToken(idToken, channelId) {
 }
 
 /**
- * 3. บันทึกหรืออัปเดตข้อมูลผู้ใช้ LINE ลงในตาราง `users` ของ Supabase
+ * 3. ตรวจสอบข้อมูลผู้ใช้ LINE ในตาราง `public.users` และบทบาทใน `public.user_roles`
+ * - หากมีผู้ใช้และมี role ครบแล้ว -> อัปเดต updated_at และคืน onboardingRequired: false
+ * - หากยังไม่มีผู้ใช้หรือยังไม่ได้เลือก role -> คืน onboardingRequired: true (ห้าม default เป็น buyer)
  */
-export async function upsertLineUserToSupabase({ supabaseUrl, serviceRoleKey, profile, email = null }) {
+export async function lookupLineUserInSupabase({ supabaseUrl, serviceRoleKey, profile, email = null }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
   const table = getEnv('SUPABASE_LINE_USERS_TABLE') || 'users';
   const headers = {
@@ -129,8 +131,8 @@ export async function upsertLineUserToSupabase({ supabaseUrl, serviceRoleKey, pr
   };
   const nowIso = new Date().toISOString();
 
-  // ตรวจสอบว่ามีผู้ใช้ที่ผูก line_id นี้อยู่แล้วหรือไม่
-  const lookupUrl = `${baseUrl}/rest/v1/${encodeURIComponent(table)}?line_id=eq.${encodeURIComponent(profile.userId)}&select=id,display_name,email,line_id,is_active&limit=1`;
+  // ค้นหาผู้ใช้ใน public.users ด้วย line_id
+  const lookupUrl = `${baseUrl}/rest/v1/${encodeURIComponent(table)}?line_id=eq.${encodeURIComponent(profile.userId)}&select=id,display_name,email,phone,line_id,province_id,is_active&limit=1`;
   const lookupRes = await fetch(lookupUrl, {
     method: 'GET',
     headers,
@@ -145,69 +147,78 @@ export async function upsertLineUserToSupabase({ supabaseUrl, serviceRoleKey, pr
   const existingRows = await lookupRes.json().catch(() => []);
   const existingUser = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
 
-  if (existingUser) {
-    const patchPayload = {
-      display_name: profile.displayName || existingUser.display_name || 'LINE User',
-      updated_at: nowIso,
-    };
-    if (email && !existingUser.email) {
-      patchPayload.email = email;
-    }
-
-    const updateUrl = `${baseUrl}/rest/v1/${encodeURIComponent(table)}?id=eq.${encodeURIComponent(existingUser.id)}`;
-    const updateRes = await fetch(updateUrl, {
-      method: 'PATCH',
-      headers: {
-        ...headers,
-        Prefer: 'return=representation',
-      },
-      body: JSON.stringify(patchPayload),
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (!updateRes.ok) {
-      const errText = await updateRes.text().catch(() => '');
-      throw new Error(`Supabase update failed (HTTP ${updateRes.status}): ${errText}`);
-    }
-
-    const updatedRows = await updateRes.json().catch(() => []);
+  if (!existingUser) {
     return {
-      isNewUser: false,
-      user: updatedRows[0] || { ...existingUser, ...patchPayload },
+      isNewUser: true,
+      onboardingRequired: true,
+      role: null,
+      user: null,
     };
   }
 
-  // สร้างผู้ใช้ใหม่ในตาราง users
-  const insertPayload = {
-    display_name: profile.displayName || 'LINE User',
-    email: email || null,
-    line_id: profile.userId,
-    is_active: true,
-    pdpa_consent_at: nowIso,
-    is_sample: false,
+  // ตรวจสอบบทบาท (role) ในตาราง public.user_roles
+  const roleUrl = `${baseUrl}/rest/v1/user_roles?user_id=eq.${encodeURIComponent(existingUser.id)}&select=role&limit=1`;
+  const roleRes = await fetch(roleUrl, {
+    method: 'GET',
+    headers,
+    signal: AbortSignal.timeout(8000),
+  });
+  const roleRows = roleRes.ok ? await roleRes.json().catch(() => []) : [];
+  const existingRole = Array.isArray(roleRows) && roleRows.length > 0 ? roleRows[0].role : null;
+
+  // หากยังไม่มี role หรือยังไม่ได้กรอกข้อมูลจำเป็น (เบอร์โทร) -> บังคับเข้าหน้าลงทะเบียนข้อมูลเพิ่มเติม
+  const hasCompleteRegistration = Boolean(existingRole && existingUser.phone);
+  if (!hasCompleteRegistration) {
+    return {
+      isNewUser: false,
+      onboardingRequired: true,
+      role: existingRole || null,
+      user: existingUser,
+    };
+  }
+
+  // ผู้ใช้เก่าที่ลงทะเบียนครบถ้วนแล้ว -> อัปเดตเวลาล็อกอินล่าสุดและบันทึก Log
+  const patchPayload = {
     updated_at: nowIso,
   };
+  if (!existingUser.display_name && profile.displayName) {
+    patchPayload.display_name = profile.displayName;
+  }
+  if (email && !existingUser.email) {
+    patchPayload.email = email;
+  }
 
-  const insertUrl = `${baseUrl}/rest/v1/${encodeURIComponent(table)}`;
-  const insertRes = await fetch(insertUrl, {
-    method: 'POST',
+  const updateUrl = `${baseUrl}/rest/v1/${encodeURIComponent(table)}?id=eq.${encodeURIComponent(existingUser.id)}`;
+  const updateRes = await fetch(updateUrl, {
+    method: 'PATCH',
     headers: {
       ...headers,
       Prefer: 'return=representation',
     },
-    body: JSON.stringify(insertPayload),
+    body: JSON.stringify(patchPayload),
     signal: AbortSignal.timeout(8000),
   });
+  const updatedRows = updateRes.ok ? await updateRes.json().catch(() => []) : [];
+  const finalUser = updatedRows[0] || { ...existingUser, ...patchPayload };
 
-  if (!insertRes.ok) {
-    const errText = await insertRes.text().catch(() => '');
-    throw new Error(`Supabase insert failed (HTTP ${insertRes.status}): ${errText}`);
-  }
+  // บันทึก Log การเข้าสู่ระบบลง admin_logs (best-effort)
+  fetch(`${baseUrl}/rest/v1/admin_logs`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify([{
+      actor_id: finalUser.id,
+      action: 'LINE_LOGIN_SUCCESS',
+      entity: 'users',
+      after_data: { line_id: profile.userId, role: existingRole },
+    }]),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => {});
 
-  const insertedRows = await insertRes.json().catch(() => []);
   return {
-    isNewUser: true,
-    user: insertedRows[0] || insertPayload,
+    isNewUser: false,
+    onboardingRequired: false,
+    role: existingRole,
+    user: finalUser,
   };
 }
 
@@ -295,8 +306,8 @@ export default async (req) => {
     // 3. ดึง email จาก id_token (ถ้ามี)
     const email = await extractEmailFromIdToken(tokenData.id_token, channelId);
 
-    // 4. บันทึก/อัปเดตลงตาราง users ใน Supabase
-    const { user, isNewUser } = await upsertLineUserToSupabase({
+    // 4. ตรวจสอบผู้ใช้และบทบาทใน Supabase (public.users + public.user_roles)
+    const { user, isNewUser, onboardingRequired, role } = await lookupLineUserInSupabase({
       supabaseUrl,
       serviceRoleKey,
       profile,
@@ -306,18 +317,25 @@ export default async (req) => {
     const responsePayload = {
       ok: true,
       isNewUser,
+      onboardingRequired,
+      role: role || null,
       state,
-      user: {
-        id: user.id,
-        display_name: user.display_name,
-        email: user.email || null,
-        line_id: user.line_id,
-      },
+      user: user
+        ? {
+            id: user.id,
+            display_name: user.display_name,
+            email: user.email || null,
+            phone: user.phone || null,
+            line_id: user.line_id,
+            role: role || null,
+          }
+        : null,
       lineProfile: {
         userId: profile.userId,
         displayName: profile.displayName,
         pictureUrl: profile.pictureUrl || null,
         statusMessage: profile.statusMessage || null,
+        email: email || null,
       },
     };
 
@@ -327,9 +345,13 @@ export default async (req) => {
 
     const successUrl = new URL(getEnv('LINE_LOGIN_SUCCESS_URL') || `${url.origin}/callback`);
     successUrl.searchParams.set('line_login', 'success');
-    successUrl.searchParams.set('user_id', String(user.id || ''));
+    successUrl.searchParams.set('onboarding_required', onboardingRequired ? '1' : '0');
     successUrl.searchParams.set('line_id', String(profile.userId || ''));
-    successUrl.searchParams.set('display_name', String(user.display_name || profile.displayName || ''));
+    successUrl.searchParams.set('display_name', String(user?.display_name || profile.displayName || ''));
+    if (user?.id) successUrl.searchParams.set('user_id', String(user.id));
+    if (role) successUrl.searchParams.set('role', String(role));
+    if (user?.phone) successUrl.searchParams.set('phone', String(user.phone));
+    if (user?.email || email) successUrl.searchParams.set('email', String(user?.email || email));
     if (state) {
       successUrl.searchParams.set('state', state);
     }
