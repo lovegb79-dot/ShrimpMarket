@@ -19,7 +19,7 @@ import { getLots } from '../services/db.js';
 import { SHRIMP_SPECIES } from '../data/seed.js';
 import { MOC_SOURCES, DEFAULT_LIVE_WHITELEG_PRICES, queryHistoricalPrices } from '../data/mocPrices.js';
 
-export const PILOT_PROVINCE_IDS = Object.freeze(['chachoengsao', 'chonburi', 'samut_sakhon']);
+export const PILOT_PROVINCE_IDS = Object.freeze(['chachoengsao', 'chonburi', 'rayong']);
 
 export const SIZE_FILTER_OPTIONS = Object.freeze([
   { id: 'all', label: 'ทุกขนาดไซซ์' },
@@ -600,13 +600,20 @@ export function renderLandingPage(state, uiState = {}) {
               คงเหลือ <strong>${availKg.toLocaleString()} กก.</strong> | ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.
             </div>
             <div class="ecom-product-card__price-block">
-              <div class="text-xs text-muted">ราคาขายหน้าฟาร์ม</div>
-              <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
+              <div class="text-xs text-muted">
+                ราคาขายส่งหน้าฟาร์ม ${lot.priceCode ? `(โค้ด ${lot.priceCode})` : ''}
+              </div>
+              <div class="ecom-product-card__price">${Number(lot.wholesalePricePerKg || lot.farmPricePerKg || 0).toLocaleString()} <span>บาท/กก.</span></div>
+              ${
+                lot.retailPricePerKg
+                  ? `<div class="text-xs" style="color:var(--coral, #EA580C); font-weight:700; margin-top:2px;">ราคาขายปลีกอ้างอิง: ${Number(lot.retailPricePerKg).toLocaleString()} บาท/กก.</div>`
+                  : ''
+              }
               <div class="ecom-product-card__price-note">ติดต่อฟาร์มผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)</div>
             </div>
             <div class="ecom-card-actions">
-              <button type="button" class="btn btn--coral btn--sm ecom-card-actions__btn" data-action="order-now" data-lot-id="${lot.id}">
-                ${icon('package', 14)} <span>สั่งซื้อเลย</span>
+              <button type="button" class="btn btn--orange btn--sm ecom-card-actions__btn" data-action="order-now" data-lot-id="${lot.id}">
+                ${icon('package', 14)} <span>Buy Now — สั่งซื้อเลย</span>
               </button>
               <button type="button" class="btn btn--outline-ocean btn--sm ecom-card-actions__btn" data-action="request-rfq" data-lot-id="${lot.id}">
                 ${icon('file-text', 14)} <span>ขอใบเสนอราคา</span>
@@ -668,8 +675,8 @@ export function renderLandingPage(state, uiState = {}) {
           <section id="pilot-lots" style="margin-top:32px;">
             <div class="section-head">
               <div>
-                <h2 class="section-title">ล็อตกุ้งสดจาก 3 จังหวัดนำร่อง (${pilotLots.length} รายการ)</h2>
-                <p class="section-sub">ฉะเชิงเทรา • ชลบุรี • สมุทรสาคร — แสดงความน่าเชื่อถือฟาร์ม อำเภอ-จังหวัด ดีลสำเร็จ คะแนนรีวิว กำลังการผลิต และประเภทขนส่งครบถ้วน</p>
+                <h2 class="section-title">ล็อตกุ้งขาวแวนนาไมจาก 3 ฟาร์มนำร่อง ครบไซซ์ 40–80 ตัว/กก. (${pilotLots.length} รายการ)</h2>
+                <p class="section-sub">3 จังหวัดนำร่อง: ฉะเชิงเทรา • ชลบุรี • ระยอง (1 จังหวัดต่อฟาร์ม) — แยกราคาขายส่ง/ขายปลีกตามโค้ด พร้อมข้อมูลความน่าเชื่อถือฟาร์มและประเภทขนส่งครบถ้วน</p>
               </div>
               <span class="badge badge--ocean">${icon('shield-check', 13)} ซื้อขายตรงจากฟาร์ม • ไม่มีตัดบัตรออนไลน์ (ใช้ LINE OA / โทรศัพท์)</span>
             </div>

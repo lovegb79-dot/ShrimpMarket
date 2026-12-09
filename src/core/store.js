@@ -30,6 +30,7 @@ const memoryStore = new Map();
 const SEED_CREDENTIALS = {
   u_farmer_01: { username: 'farmer01', email: 'farmer01@shrimpmarket.th', pwd: 'Farm.2026' },
   u_farmer_02: { username: 'farmer02', email: 'farmer02@shrimpmarket.th', pwd: 'Pond.2026' },
+  u_farmer_03: { username: 'farmer03', email: 'farmer03@shrimpmarket.th', pwd: 'Rayong.2026' },
   u_buyer_free: { username: 'buyerfree', email: 'buyerfree@shrimpmarket.th', pwd: 'Free.2026' },
   u_buyer_pro: { username: 'buyerpro', email: 'buyerpro@shrimpmarket.th', pwd: 'Pro.2026' },
   u_crew_01: { username: 'crew01', email: 'crew01@shrimpmarket.th', pwd: 'Crew.2026' },
@@ -72,8 +73,9 @@ function buildUsersWithAuth() {
 // สร้างสถานะเริ่มต้นทั้งหมดของระบบ ShrimpMarket
 export function createInitialState() {
   return {
-    version: 6,
+    version: 7,
     payments: [],
+    lineAlertLogs: [],
     systemSettings: clone(INITIAL_SYSTEM_SETTINGS),
     provinces: clone(INITIAL_PROVINCES),
     costRates: clone(INITIAL_COST_RATES),
@@ -190,14 +192,23 @@ export function getState() {
   }
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.users) || (parsed.version !== 5 && parsed.version !== 6)) {
+    if (!parsed || !Array.isArray(parsed.users) || ![5, 6, 7].includes(parsed.version)) {
       const initial = createInitialState();
       saveState(initial);
       return clone(initial);
     }
-    if (parsed.version === 5) {
+    if (parsed.version < 7) {
       const hydrated = hydrateLegacyState(parsed);
       hydrated.provinces = getOrderedProvinces(hydrated.provinces);
+      // อัปเกรดล็อตตัวอย่างให้เป็น 3 ฟาร์มนำร่อง (ฉะเชิงเทรา, ชลบุรี, ระยอง) ครบ 5 ไซซ์ 40–80 ตัว/กก.
+      const realUserLots = (hydrated.lots || []).filter((l) => !l.is_sample);
+      hydrated.lots = [...realUserLots, ...clone(INITIAL_LOTS)];
+      const existingIds = new Set(hydrated.users.map((u) => u.id));
+      for (const su of buildUsersWithAuth()) {
+        if (!existingIds.has(su.id)) hydrated.users.push(su);
+      }
+      if (!Array.isArray(hydrated.lineAlertLogs)) hydrated.lineAlertLogs = [];
+      hydrated.version = 7;
       saveState(hydrated);
       return clone(hydrated);
     }
@@ -205,6 +216,7 @@ export function getState() {
       parsed.provinces = getOrderedProvinces(parsed.provinces);
       saveState(parsed);
     }
+    if (!Array.isArray(parsed.lineAlertLogs)) parsed.lineAlertLogs = [];
     return clone(parsed);
   } catch {
     const initial = createInitialState();

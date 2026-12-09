@@ -741,7 +741,7 @@ export function submitTransportQuote(providerUser, dealId, { quoteBaht, tempC })
 /**
  * BR-16: 3-Part Review (Farm / Crew / Transport — ONLY on Completed deal, 1x per deal)
  */
-export function submitDealThreePartReview(buyerUser, dealId, { farmScore, crewScore, transportScore, comment }) {
+export function submitDealThreePartReview(buyerUser, dealId, { farmScore, crewScore, transportScore, comment, photoDataUrl = '', photoSizeMB = '' }) {
   const state = getState();
   const deal = state.deals.find((d) => d.id === dealId);
   if (!deal) return { ok: false, error: 'ไม่พบดีล' };
@@ -759,6 +759,8 @@ export function submitDealThreePartReview(buyerUser, dealId, { farmScore, crewSc
     crewScore: Math.min(5, Math.max(1, Number(crewScore || 5))),
     transportScore: Math.min(5, Math.max(1, Number(transportScore || 5))),
     comment: String(comment || '').trim(),
+    photoDataUrl: String(photoDataUrl || ''),
+    photoSizeMB: String(photoSizeMB || ''),
     createdAt: new Date().toISOString(),
     is_sample: false,
   };
@@ -965,6 +967,10 @@ export function updateFarmProfile(farmerUser, patch = {}) {
   const user = state.users.find((u) => u.id === targetId);
   if (!user) {
     return { ok: false, error: 'ไม่พบข้อมูลบัญชีฟาร์มที่ต้องการแก้ไข' };
+  }
+  // ล็อกบทบาทผู้ใช้ตั้งแต่สมัคร: ห้ามเปลี่ยน role ในภายหลัง
+  if (patch.role !== undefined && patch.role !== user.role) {
+    return { ok: false, error: 'ไม่สามารถเปลี่ยนบทบาทผู้ใช้งานได้หลังจากลงทะเบียนแล้ว' };
   }
 
   const nextName = patch.name !== undefined ? patch.name : patch.farmName;

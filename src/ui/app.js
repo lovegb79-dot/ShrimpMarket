@@ -7,8 +7,10 @@
  * - ใช้ Vector SVG Icons เท่านั้น (ห้ามใช้ Emoji เด็ดขาด)
  */
 
-import { getState, buildCsv } from '../core/store.js';
+import { getState, saveState, buildCsv } from '../core/store.js';
 import { calculateLandedCost } from '../core/landedCost.js';
+import { compressImageFile } from '../core/imageCompressor.js';
+import { dispatchOrderConfirmationAlerts, dispatchColdChainTrackingNotify } from '../services/lineNotify.js';
 import {
   getCurrentSessionUser,
   validateUserPassword,
@@ -525,11 +527,13 @@ function showAuthError(msg, lockedUntil = null) {
 
 function renderOrderNowCostHtml(lot, { volumeKg, destinationProvinceId, coldChainType, transportMode }) {
   const state = getState();
-  const safeKg = Math.max(lot.moqKg || 50, Number(volumeKg || lot.moqKg || 200));
+  const parsedKg = Number(volumeKg);
+  const safeKg = Math.max(lot.moqKg || 50, Number.isFinite(parsedKg) && parsedKg > 0 ? parsedKg : (lot.moqKg || 200));
+  const unitPrice = Number.isFinite(Number(lot.farmPricePerKg)) ? Number(lot.farmPricePerKg) : 150;
   const lc = calculateLandedCost(
     {
       weightKg: safeKg,
-      farmPricePerKg: lot.farmPricePerKg,
+      farmPricePerKg: unitPrice,
       originProvinceId: lot.provinceId,
       destinationProvinceId: destinationProvinceId || 'bangkok',
       coldChainType: coldChainType === 'frozen' ? 'frozen' : 'chilled',
@@ -537,18 +541,40 @@ function renderOrderNowCostHtml(lot, { volumeKg, destinationProvinceId, coldChai
     },
     state
   );
-  const shrimpTotal = Math.round(safeKg * lot.farmPricePerKg);
+  const shrimpTotal = Math.round(safeKg * unitPrice);
+  const laborLow = (lc.breakdown || [])
+    .filter((b) => ['catching', 'sorting', 'packing'].includes(b.key))
+    .reduce((acc, b) => acc + Number(b.low || 0), 0);
+  const laborHigh = (lc.breakdown || [])
+    .filter((b) => ['catching', 'sorting', 'packing'].includes(b.key))
+    .reduce((acc, b) => acc + Number(b.high || 0), 0);
+  const logisticsLow = (lc.breakdown || [])
+    .filter((b) => ['ice', 'packaging', 'transport'].includes(b.key))
+    .reduce((acc, b) => acc + Number(b.low || 0), 0);
+  const logisticsHigh = (lc.breakdown || [])
+    .filter((b) => ['ice', 'packaging', 'transport'].includes(b.key))
+    .reduce((acc, b) => acc + Number(b.high || 0), 0);
+
+  const landedLow = Number.isFinite(lc.landedCostLow) ? lc.landedCostLow.toFixed(2) : unitPrice.toFixed(2);
+  const landedHigh = Number.isFinite(lc.landedCostHigh) ? lc.landedCostHigh.toFixed(2) : unitPrice.toFixed(2);
+  const totalLow = Math.round(Number.isFinite(lc.totalCostLow) ? lc.totalCostLow : shrimpTotal);
+  const totalHigh = Math.round(Number.isFinite(lc.totalCostHigh) ? lc.totalCostHigh : shrimpTotal);
   const isAlert = lc.freshness?.isAlert;
+
   return `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-      <strong style="font-size:0.88rem; color:var(--ink-primary);">ประมาณการต้นทุนถึงมือ (Landed Cost)</strong>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+      <strong style="font-size:0.88rem; color:var(--ink-primary);">สรุปยอด Landed Cost ถึงปลายทาง (รวมหน้าฟาร์ม + แรงงาน + ขนส่ง)</strong>
       <span class="badge ${isAlert ? 'badge--warning' : 'badge--green'}">${lc.distanceKm} กม. • ~${lc.transitHours} ชม.</span>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.82rem;">
-      <div>ค่ากุ้งหน้าฟาร์ม (${safeKg.toLocaleString()} กก.): <strong>${shrimpTotal.toLocaleString()} บาท</strong></div>
-      <div>ต้นทุนเฉลี่ยถึงมือ: <strong style="color:var(--coral);">${lc.landedCostPerKgLow} – ${lc.landedCostPerKgHigh} บ./กก.</strong></div>
-      <div>ยอดรวมประมาณการ: <strong class="text-ocean">${Math.round(lc.totalLow).toLocaleString()} – ${Math.round(lc.totalHigh).toLocaleString()} บาท</strong></div>
-      <div>ประเภทขนส่ง: <strong>${coldChainType === 'frozen' ? 'แช่แข็ง -18°C' : 'แช่เย็น 2–8°C'}</strong></div>
+      <div>ราคาหน้าฟาร์ม (${safeKg.toLocaleString()} กก.): <strong>${shrimpTotal.toLocaleString()} บาท</strong></div>
+      <div>ค่าแรงจับ-คัด-แพ็ก: <strong>${Math.round(laborLow).toLocaleString()}–${Math.round(laborHigh).toLocaleString()} บาท</strong></div>
+      <div>ค่าขนส่งห้องเย็น/น้ำแข็ง/กล่อง: <strong>${Math.round(logisticsLow).toLocaleString()}–${Math.round(logisticsHigh).toLocaleString()} บาท</strong></div>
+      <div>ต้นทุนเฉลี่ยถึงปลายทาง: <strong style="color:var(--coral);">${landedLow} – ${landedHigh} บ./กก.</strong></div>
+      <div style="grid-column:1 / -1; padding-top:6px; border-top:1px dashed var(--border-subtle);">
+        ยอดรวม Landed Cost ถึงปลายทาง: <strong class="text-ocean" style="font-size:0.95rem;">${totalLow.toLocaleString()} – ${totalHigh.toLocaleString()} บาท</strong>
+        <span class="text-xs text-muted"> (${coldChainType === 'frozen' ? 'แช่แข็ง -18°C' : 'แช่เย็น 2–8°C'})</span>
+      </div>
     </div>
     ${isAlert ? `<div class="text-xs" style="margin-top:6px; color:#B45309; font-weight:600;">${lc.freshness.title}</div>` : ''}
   `;
@@ -664,7 +690,7 @@ function openOrderNowModal(lotId) {
         </div>
         <div class="action-row" style="justify-content:flex-end;">
           <button type="button" class="btn btn--outline" data-action="close-modal">ยกเลิก</button>
-          <button type="submit" class="btn btn--coral">${icon('check-circle', 16)} <span>ยืนยันคำสั่งซื้อ</span></button>
+          <button type="submit" class="btn btn--orange">${icon('check-circle', 16)} <span>Buy Now — ยืนยันคำสั่งซื้อ</span></button>
         </div>
       </form>
     `
@@ -760,18 +786,29 @@ function openReceiveModal(dealId) {
 
 function openReviewModal(dealId) {
   openModal(
-    `ให้คะแนนรีวิวแยก 3 ฝ่าย (${dealId})`,
+    `ตรวจรับและให้คะแนนรีวิว 3 ฝ่าย (${dealId})`,
     `
       <form id="dealReviewForm" data-deal-id="${dealId}">
         <div class="grid-3">
-          <div class="form-group"><label class="form-label">คะแนนฟาร์ม (1–5)</label><input id="revFarmScore" class="form-control" type="number" min="1" max="5" value="5" required /></div>
-          <div class="form-group"><label class="form-label">คะแนนทีมคนงาน (1–5)</label><input id="revCrewScore" class="form-control" type="number" min="1" max="5" value="5" required /></div>
-          <div class="form-group"><label class="form-label">คะแนนผู้ขนส่ง (1–5)</label><input id="revTransportScore" class="form-control" type="number" min="1" max="5" value="5" required /></div>
+          <div class="form-group"><label class="form-label">ดาวฟาร์ม (1–5 ดาว)</label><input id="revFarmScore" class="form-control" type="number" min="1" max="5" value="5" required /></div>
+          <div class="form-group"><label class="form-label">ดาวทีมคนงาน (1–5 ดาว)</label><input id="revCrewScore" class="form-control" type="number" min="1" max="5" value="5" required /></div>
+          <div class="form-group"><label class="form-label">ดาวผู้ขนส่ง (1–5 ดาว)</label><input id="revTransportScore" class="form-control" type="number" min="1" max="5" value="5" required /></div>
         </div>
-        <div class="form-group"><label class="form-label">ความเห็นเพิ่มเติม</label><textarea id="revComment" class="form-control" rows="3"></textarea></div>
+        <div class="form-group">
+          <label class="form-label" for="revComment">เขียนรีวิวคุณภาพกุ้งและการขนส่ง</label>
+          <textarea id="revComment" class="form-control" rows="3" placeholder="เช่น กุ้งสดตรงไซซ์ อุณหภูมิห้องเย็นคงที่ ส่งตรงเวลา"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reviewPhotoInput">แนบรูปภาพตรวจรับสินค้า (ระบบบีบอัดอัตโนมัติด้วย HTML5 Canvas ให้เหลือ 3–5 MB)</label>
+          <input id="reviewPhotoInput" class="form-control" type="file" accept="image/*" />
+          <input id="revPhotoDataUrl" type="hidden" value="" />
+          <input id="revPhotoSizeMB" type="hidden" value="" />
+          <div id="reviewPhotoStatus" class="text-xs text-muted" style="margin-top:6px;">รองรับไฟล์ JPG, PNG, WebP (บีบอัดอัตโนมัติก่อนอัปโหลด)</div>
+          <img id="reviewPhotoPreview" class="review-photo-preview" alt="ภาพตัวอย่างตรวจรับสินค้า" hidden />
+        </div>
         <div class="action-row" style="justify-content:flex-end;">
           <button type="button" class="btn btn--outline" data-action="close-modal">ยกเลิก</button>
-          <button type="submit" class="btn btn--primary">ส่งคะแนนรีวิว 3 ฝ่าย</button>
+          <button type="submit" class="btn btn--orange">${icon('star', 15)} <span>ส่งคะแนนรีวิวและรูปภาพ</span></button>
         </div>
       </form>
     `
@@ -1099,6 +1136,8 @@ function bindEvents() {
       openReceiveModal(actionEl.dataset.dealId);
     } else if (action === 'open-review') {
       openReviewModal(actionEl.dataset.dealId);
+    } else if (action === 'simulate-deal-gps') {
+      handleSimulateDealGps(actionEl.dataset.dealId);
     } else if (action === 'open-audit') {
       const deal = state.deals.find((d) => d.id === actionEl.dataset.dealId);
       if (deal) {
@@ -1204,6 +1243,9 @@ function bindEvents() {
     if (e.target.id === 'lineRegRole') {
       const box = document.getElementById('lineRegRoleExtra');
       if (box) box.innerHTML = renderLineRoleExtraFields(e.target.value);
+    }
+    if (e.target.id === 'reviewPhotoInput') {
+      handleReviewPhotoSelected(e.target);
     }
     if (e.target.closest('#buyerPdpOrderForm')) {
       uiState.orderDraft = {
@@ -1401,11 +1443,12 @@ function bindEvents() {
         uiState.selectedLotId = null;
         uiState.orderDraft = {};
         uiState.activeTab = 'deals';
-        showToast(`ส่งคำสั่งซื้อ (${res.deal.id}) หักสต็อกจองและแจ้งเตือนฟาร์มเรียบร้อยแล้ว`, 'success');
+        renderApp();
+        showToast(`ส่งคำสั่งซื้อ (${res.deal.id}) และยิงแจ้งเตือน LINE OA ทั้งสองฝั่ง + LINE Notify แล้ว`, 'success');
+        triggerOrderLineAlertsAndPopup(res.deal, 'order');
       } else {
         showToast(res.error, 'danger');
       }
-      renderApp();
     } else if (form.id === 'orderNowSubmitForm') {
       e.preventDefault();
       const res = createRFQ(user, {
@@ -1419,8 +1462,8 @@ function bindEvents() {
       if (res.ok) {
         uiState.activeTab = 'deals';
         renderApp();
-        showToast(`ยืนยันคำสั่งซื้อ (${res.deal.id}) บันทึกและแจ้งเตือนฟาร์มเรียบร้อยแล้ว`, 'success');
-        openOrderConfirmedModal(res.deal, 'order');
+        showToast(`ยืนยันคำสั่งซื้อ (${res.deal.id}) และแจ้งเตือน LINE OA ทั้งสองฝั่ง + LINE Notify แล้ว`, 'success');
+        triggerOrderLineAlertsAndPopup(res.deal, 'order');
       } else {
         showToast(res.error, 'danger');
       }
@@ -1514,10 +1557,12 @@ function bindEvents() {
         crewScore: document.getElementById('revCrewScore').value,
         transportScore: document.getElementById('revTransportScore').value,
         comment: document.getElementById('revComment').value,
+        photoDataUrl: document.getElementById('revPhotoDataUrl')?.value || '',
+        photoSizeMB: document.getElementById('revPhotoSizeMB')?.value || '',
       });
       if (res.ok) {
         closeModal();
-        showToast('บันทึกคะแนนรีวิว 3 ฝ่ายเรียบร้อยแล้ว', 'success');
+        showToast('บันทึกคะแนนรีวิว 3 ฝ่ายและรูปภาพเรียบร้อยแล้ว', 'success');
       } else showToast(res.error, 'danger');
       renderApp();
     } else if (form.id === 'crewWeighingForm') {
@@ -1823,6 +1868,149 @@ function handleLineLoginCallbackIfPresent() {
   renderApp();
   showToast(`เข้าสู่ระบบด้วย LINE สำเร็จ: ${res.user.name}`, 'success');
   return true;
+}
+
+function triggerOrderLineAlertsAndPopup(deal, kind = 'order') {
+  const state = getState();
+  const originProv = state.provinces.find((p) => p.id === deal.originProvinceId) || state.provinces[0];
+  const destProv =
+    state.provinces.find((p) => p.id === deal.destinationProvinceId) ||
+    state.provinces.find((p) => p.id === 'bangkok') ||
+    state.provinces[0];
+  const lc = calculateLandedCost(
+    {
+      weightKg: deal.volumeKg,
+      farmPricePerKg: deal.quotedPricePerKg,
+      originProvinceId: deal.originProvinceId,
+      destinationProvinceId: deal.destinationProvinceId,
+      coldChainType: deal.coldChainType || 'chilled',
+      transportMode: deal.transportMode || 'cold_truck',
+    },
+    state
+  );
+  const liveTemp = deal.coldChainType === 'frozen' ? -18.0 : 3.2;
+
+  // ยิงแจ้งเตือน LINE OA ทั้งสองฝั่ง + LINE Notify ทันที
+  dispatchOrderConfirmationAlerts({
+    deal,
+    originProv,
+    destProv,
+    landedCost: lc,
+    tempC: liveTemp,
+  });
+
+  // แสดงป๊อปอัปยืนยันคำสั่งซื้อพร้อมสถานะ LINE OA / LINE Notify และพิกัด-อุณหภูมิ
+  const text = buildLineContactMessage(state, deal);
+  const latStr = Number(originProv.lat || 13.6904).toFixed(4);
+  const lngStr = Number(originProv.lng || 101.0779).toFixed(4);
+  openModal(
+    kind === 'rfq' ? 'ส่งคำขอใบเสนอราคา (RFQ) สำเร็จแล้ว' : 'ยืนยันคำสั่งซื้อและส่งแจ้งเตือน LINE OA สำเร็จ',
+    `
+      <div class="alert alert--success" style="margin-bottom:12px; display:flex; align-items:flex-start; gap:8px;">
+        ${icon('check-circle', 18)}
+        <div>
+          <strong>ยืนยันคำสั่งซื้อ ${deal.id} เรียบร้อยแล้ว</strong>
+          <div class="text-xs" style="margin-top:3px;">
+            ระบบยิงแจ้งเตือนเข้า <strong>LINE OA ฝั่งเกษตรกร</strong>, <strong>LINE OA ฝั่งผู้ซื้อ</strong> และ <strong>LINE Notify ติดตามอุณหภูมิตู้แช่</strong> แล้ว
+          </div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; margin-bottom:12px; background:var(--bg-page, #F8FAFC); border:1px solid var(--border-subtle); border-radius:12px; font-size:0.84rem;">
+        <div>ยอด Landed Cost ถึงปลายทาง:<br/><strong class="text-ocean">${Math.round(lc.totalCostLow).toLocaleString()} – ${Math.round(lc.totalCostHigh).toLocaleString()} บาท</strong></div>
+        <div>อุณหภูมิตู้แช่ปัจจุบัน:<br/><strong class="text-success">${liveTemp.toFixed(1)}°C (${deal.coldChainType === 'frozen' ? 'แช่แข็ง -18°C' : 'แช่เย็น 2–8°C'})</strong></div>
+        <div style="grid-column:1 / -1;">ตำแหน่งปัจจุบัน: <strong>${originProv.nameTh} (${latStr}, ${lngStr}) → ปลายทาง ${destProv.nameTh}</strong></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ข้อความสรุปสำหรับส่งต่อใน LINE OA</label>
+        <textarea id="lineCopyTextarea" class="form-control" rows="5" readonly>${text}</textarea>
+      </div>
+      <div class="action-row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn--line" id="copyLineMsgBtn">${icon('message-square', 16)} <span>คัดลอกข้อความส่ง LINE</span></button>
+          <a class="btn btn--primary" href="tel:${deal.farmerPhone || '0814567890'}">${icon('phone', 16)} <span>โทร ${deal.farmerPhone || '081-456-7890'}</span></a>
+        </div>
+        <button type="button" class="btn btn--outline" data-action="close-modal">ปิดหน้าต่าง</button>
+      </div>
+    `
+  );
+}
+
+async function handleSimulateDealGps(dealId) {
+  const state = getState();
+  const deal = state.deals.find((d) => d.id === dealId);
+  if (!deal) return;
+
+  const isFrozen = deal.coldChainType === 'frozen';
+  const currentPct = Number.isFinite(Number(deal.gpsProgressPct)) ? Number(deal.gpsProgressPct) : 20;
+  const nextPct = currentPct >= 100 ? 20 : Math.min(100, currentPct + 20);
+  const simTemp = isFrozen
+    ? Number((-18.4 + Math.random() * 0.8).toFixed(1))
+    : Number((2.6 + Math.random() * 1.4).toFixed(1));
+
+  deal.gpsProgressPct = nextPct;
+  deal.recordedTempC = simTemp;
+  saveState(state);
+
+  const originProv = state.provinces.find((p) => p.id === deal.originProvinceId) || state.provinces[0];
+  const destProv =
+    state.provinces.find((p) => p.id === deal.destinationProvinceId) ||
+    state.provinces.find((p) => p.id === 'bangkok') ||
+    state.provinces[0];
+  const frac = nextPct / 100;
+  const lat = Number((originProv.lat + (destProv.lat - originProv.lat) * frac).toFixed(4));
+  const lng = Number((originProv.lng + (destProv.lng - originProv.lng) * frac).toFixed(4));
+  const stageLabel =
+    nextPct < 40
+      ? 'ออกจากหน้าฟาร์มต้นทาง'
+      : nextPct < 80
+      ? 'กำลังขนส่งบนเส้นทางหลัก'
+      : nextPct < 100
+      ? 'ใกล้ถึงจุดส่งมอบผู้ซื้อ'
+      : 'ถึงจุดหมายปลายทางแล้ว';
+
+  await dispatchColdChainTrackingNotify({
+    deal,
+    originName: originProv.nameTh,
+    destName: destProv.nameTh,
+    lat,
+    lng,
+    tempC: simTemp,
+    progressPct: nextPct,
+    stageLabel,
+  });
+
+  renderApp();
+  showToast(
+    `อัปเดตตำแหน่งรถ ${nextPct}% (${lat}, ${lng}) • อุณหภูมิ ${simTemp}°C พร้อมส่งแจ้งเตือน LINE Notify แล้ว`,
+    'success'
+  );
+}
+
+async function handleReviewPhotoSelected(inputEl) {
+  const file = inputEl?.files?.[0];
+  const statusEl = document.getElementById('reviewPhotoStatus');
+  const previewEl = document.getElementById('reviewPhotoPreview');
+  const dataEl = document.getElementById('revPhotoDataUrl');
+  const sizeEl = document.getElementById('revPhotoSizeMB');
+  if (!file) return;
+
+  if (statusEl) statusEl.textContent = 'กำลังบีบอัดรูปภาพด้วย HTML5 Canvas และ FileReader...';
+  try {
+    const res = await compressImageFile(file, { minTargetMB: 3, maxTargetMB: 5 });
+    if (dataEl) dataEl.value = res.dataUrl;
+    if (sizeEl) sizeEl.value = res.compressedSizeMB;
+    if (previewEl) {
+      previewEl.src = res.dataUrl;
+      previewEl.hidden = false;
+    }
+    if (statusEl) {
+      statusEl.textContent = res.wasCompressed
+        ? `บีบอัดสำเร็จด้วย HTML5 Canvas: ${res.originalSizeMB} → ${res.compressedSizeMB} (เป้าหมาย 3–5 MB)`
+        : `พร้อมอัปโหลด: ขนาด ${res.compressedSizeMB} (ไม่เกินเกณฑ์ 5 MB)`;
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = String(err?.message || 'ไม่สามารถอ่านหรือบีบอัดรูปภาพได้');
+  }
 }
 
 if (typeof document !== 'undefined') {

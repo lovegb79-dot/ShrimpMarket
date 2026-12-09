@@ -145,9 +145,42 @@ function renderDealCard(state, deal, user) {
   const isFrozenDeal = deal.coldChainType === 'frozen';
   const tempAlert =
     deal.recordedTempC !== null &&
+    deal.recordedTempC !== undefined &&
     (isFrozenDeal
-      ? deal.recordedTempC > -18
-      : deal.recordedTempC < state.systemSettings.freshnessTempMinC || deal.recordedTempC > state.systemSettings.freshnessTempMaxC);
+      ? Number(deal.recordedTempC) > -18
+      : Number(deal.recordedTempC) < state.systemSettings.freshnessTempMinC || Number(deal.recordedTempC) > state.systemSettings.freshnessTempMaxC);
+
+  // คำนวณ Progress Bar (0-100%) และพิกัดรถขนส่งจำลองบนแผนที่ Google Maps จริง
+  const baseProgress =
+    deal.status === 'Cancelled'
+      ? 0
+      : deal.status === 'Completed'
+      ? 100
+      : Math.max(10, Math.round(((Math.max(0, currentIdx) + 1) / STEP_FLOW.length) * 100));
+  const progressPct = Number.isFinite(Number(deal.gpsProgressPct))
+    ? Math.min(100, Math.max(0, Number(deal.gpsProgressPct)))
+    : baseProgress;
+
+  const originProv = state.provinces.find((p) => p.id === deal.originProvinceId) || state.provinces[0];
+  const destProv =
+    state.provinces.find((p) => p.id === deal.destinationProvinceId) ||
+    state.provinces.find((p) => p.id === 'bangkok') ||
+    state.provinces[0];
+  const frac = progressPct / 100;
+  const simLat = Number(originProv.lat + (destProv.lat - originProv.lat) * frac).toFixed(4);
+  const simLng = Number(originProv.lng + (destProv.lng - originProv.lng) * frac).toFixed(4);
+  const liveTemp =
+    deal.recordedTempC !== null && deal.recordedTempC !== undefined
+      ? Number(deal.recordedTempC)
+      : isFrozenDeal
+      ? -18.0
+      : 3.2;
+  const gmapsEmbedUrl = `https://maps.google.com/maps?q=${simLat},${simLng}&z=9&output=embed`;
+  const gmapsRouteUrl = `https://www.google.com/maps/dir/${originProv.lat},${originProv.lng}/${destProv.lat},${destProv.lng}`;
+
+  actions.push(
+    `<button type="button" class="btn btn--outline-ocean btn--sm" data-action="simulate-deal-gps" data-deal-id="${deal.id}">${icon('truck', 14)} <span>จำลองขยับตำแหน่งรถ &amp; แจ้ง LINE Notify</span></button>`
+  );
 
   return `
     <article class="surface-card deal-card">
@@ -155,7 +188,7 @@ function renderDealCard(state, deal, user) {
         <div>
           <strong class="deal-card__title">${deal.id} — ${sp.nameTh} (${deal.sizeLabel})</strong>
           <div class="text-muted text-sm">
-            ฟาร์ม: <strong>${deal.farmerName}</strong> ถึง ผู้ซื้อ: <strong>${deal.buyerName}</strong>
+            ฟาร์ม: <strong>${deal.farmerName}</strong> (${originProv.nameTh}) ถึง ผู้ซื้อ: <strong>${deal.buyerName}</strong> (${destProv.nameTh})
             ${deal.buyerTier === 'pro' ? '<span class="badge badge--coral">ผู้ซื้อ Pro</span>' : ''}
             ${getColdChainBadge(deal.coldChainType)}
           </div>
@@ -164,15 +197,52 @@ function renderDealCard(state, deal, user) {
           ${DEAL_STATUS_LABELS[deal.status] || deal.status}
         </span>
       </div>
+
+      <!-- Progress Bar ติดตามสถานะการจัดส่ง -->
+      <div class="deal-progress-box">
+        <div class="deal-progress-head">
+          <span class="text-xs" style="font-weight:700; color:var(--ink-secondary);">ความคืบหน้าการขนส่ง (${originProv.nameTh} → ${destProv.nameTh})</span>
+          <strong class="text-xs text-ocean">${progressPct}%</strong>
+        </div>
+        <div class="deal-progress-track" role="progressbar" aria-valuenow="${progressPct}" aria-valuemin="0" aria-valuemax="100">
+          <div class="deal-progress-fill" style="width:${progressPct}%;"></div>
+        </div>
+      </div>
+
       <div class="deal-meta-row">
-        <span>ปริมาณ: <strong>${deal.volumeKg.toLocaleString()} กก.</strong></span>
-        <span>ราคาเสนอ: <strong>${deal.quotedPricePerKg} บ./กก.</strong></span>
+        <span>ปริมาณ: <strong>${Number(deal.volumeKg || 0).toLocaleString()} กก.</strong></span>
+        <span>ราคาเสนอ: <strong>${Number(deal.quotedPricePerKg || 0).toLocaleString()} บ./กก.</strong></span>
         <span>ต้นทุนถึงมือประมาณ: <strong>${deal.estimatedLandedLow}–${deal.estimatedLandedHigh} บ./กก.</strong></span>
-        <span>ขนส่ง: <strong>${deal.transporterName} (${deal.transportQuoteBaht.toLocaleString()} บ.)</strong></span>
-        ${deal.recordedTempC !== null ? `<span>อุณหภูมิ: <strong class="${tempAlert ? 'text-danger' : 'text-success'}">${deal.recordedTempC}°C</strong></span>` : ''}
+        <span>ขนส่ง: <strong>${deal.transporterName} (${Number(deal.transportQuoteBaht || 0).toLocaleString()} บ.)</strong></span>
+        <span>อุณหภูมิตู้แช่: <strong class="${tempAlert ? 'text-danger' : 'text-success'}">${liveTemp.toFixed(1)}°C</strong></span>
+        <span>พิกัดรถจำลอง: <strong>${simLat}, ${simLng}</strong></span>
         ${deal.actualLossPct !== null ? `<span>สูญเสียจริง: <strong>${deal.actualLossPct}%</strong></span>` : ''}
         ${deal.apdNumber ? `<span>เลข APD: <strong>${deal.apdNumber}</strong></span>` : ''}
       </div>
+
+      <!-- แผนที่จริง Google Maps จำลองตำแหน่งรถจากหน้าฟาร์มไปยังผู้ซื้อ -->
+      ${
+        deal.status !== 'Cancelled'
+          ? `<div class="deal-gmap-box">
+              <div class="deal-gmap-head">
+                <span class="text-xs" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; color:var(--ocean-dark);">
+                  ${icon('map-pin', 13)} <span>แผนที่จริง Google Maps — จำลองตำแหน่งรถขนส่ง (${simLat}, ${simLng}) • อุณหภูมิ ${liveTemp.toFixed(1)}°C</span>
+                </span>
+                <a href="${gmapsRouteUrl}" target="_blank" rel="noopener noreferrer" class="text-xs" style="font-weight:700; color:var(--ocean-primary); text-decoration:none;">
+                  เปิดเส้นทางบน Google Maps
+                </a>
+              </div>
+              <iframe
+                title="แผนที่ติดตามรถขนส่ง ${deal.id}"
+                src="${gmapsEmbedUrl}"
+                class="deal-gmap-frame"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+              ></iframe>
+            </div>`
+          : ''
+      }
+
       ${
         showPhones
           ? `<div class="contact-reveal">${icon('phone', 15)} <span>เบอร์ติดต่อหลังยืนยันดีล (BR-15): ฟาร์ม ${deal.farmerPhone} (LINE: ${deal.farmerLine}) • ผู้ซื้อ ${deal.buyerPhone}</span></div>`
@@ -784,16 +854,21 @@ function renderBuyerTab(state, user, tab, uiContext) {
                   </div>
                   <div class="ecom-product-card__stock">คงเหลือ <strong>${avail.toLocaleString()} กก.</strong> | ขั้นต่ำ ${lot.moqKg.toLocaleString()} กก.</div>
                   <div class="ecom-product-card__price-block">
-                    <div class="text-xs text-muted">ราคาขายหน้าฟาร์ม</div>
-                    <div class="ecom-product-card__price">${lot.farmPricePerKg.toLocaleString()} <span>บาท/กก.</span></div>
+                    <div class="text-xs text-muted">ราคาขายส่งหน้าฟาร์ม ${lot.priceCode ? `(โค้ด ${lot.priceCode})` : ''}</div>
+                    <div class="ecom-product-card__price">${Number(lot.wholesalePricePerKg || lot.farmPricePerKg || 0).toLocaleString()} <span>บาท/กก.</span></div>
+                    ${
+                      lot.retailPricePerKg
+                        ? `<div class="text-xs" style="color:var(--coral, #EA580C); font-weight:700; margin-top:2px;">ราคาขายปลีกอ้างอิง: ${Number(lot.retailPricePerKg).toLocaleString()} บาท/กก.</div>`
+                        : ''
+                    }
                     <div class="ecom-product-card__price-note">ติดต่อฟาร์มผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)</div>
                   </div>
                   ${
                     !vis.visible
                       ? `<div class="alert alert--warning" style="margin:6px 0 0; font-size:0.78rem;">${icon('lock', 14)} <span>${vis.lockedReason}</span></div>`
                       : `<div class="ecom-card-actions">
-                          <button type="button" class="btn btn--coral btn--sm ecom-card-actions__btn" data-action="order-now" data-lot-id="${lot.id}">
-                            ${icon('package', 14)} <span>สั่งซื้อเลย</span>
+                          <button type="button" class="btn btn--orange btn--sm ecom-card-actions__btn" data-action="order-now" data-lot-id="${lot.id}">
+                            ${icon('package', 14)} <span>Buy Now — สั่งซื้อเลย</span>
                           </button>
                           <button type="button" class="btn btn--outline-ocean btn--sm ecom-card-actions__btn" data-action="request-rfq" data-lot-id="${lot.id}">
                             ${icon('file-text', 14)} <span>ขอใบเสนอราคา</span>

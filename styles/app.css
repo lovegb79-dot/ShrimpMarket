@@ -1904,3 +1904,95 @@ div[style*="position: fixed"][style*="bottom"][style*="right"]:has(a[href*="netl
   height: 1px;
   background: var(--border-subtle, #E2E8F0);
 }
+
+
+/* ================= ORANGE BUY NOW BUTTON, PROGRESS BAR, GOOGLE MAPS & REVIEW PHOTO ================= */
+.btn--orange {
+  background: linear-gradient(135deg, #F97316 0%, #EA580C 100%);
+  color: #FFFFFF;
+  border: 1px solid #EA580C;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.24);
+  transition: background 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.btn--orange:hover {
+  background: linear-gradient(135deg, #EA580C 0%, #C2410C 100%);
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.34);
+  transform: translateY(-1px);
+}
+
+.btn--orange:active {
+  transform: translateY(0);
+}
+
+.deal-progress-box {
+  margin: 12px 0;
+  padding: 10px 12px;
+  background: var(--bg-page, #F8FAFC);
+  border: 1px solid var(--border-subtle, #E2E8F0);
+  border-radius: 12px;
+}
+
+.deal-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.deal-progress-track {
+  width: 100%;
+  height: 10px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.deal-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0284C7 0%, #F97316 100%);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.deal-gmap-box {
+  margin: 12px 0;
+  border: 1px solid var(--border-subtle, #E2E8F0);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #FFFFFF;
+}
+
+.deal-gmap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.deal-gmap-frame {
+  width: 100%;
+  height: 220px;
+  border: 0;
+  display: block;
+}
+
+.review-photo-preview {
+  margin-top: 8px;
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, #E2E8F0);
+  object-fit: cover;
+  display: block;
+}
+
+.review-photo-preview[hidden] {
+  display: none !important;
+}

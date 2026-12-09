@@ -43,8 +43,14 @@ export function normalizeColdChainType(coldChainType) {
   return String(coldChainType || '').trim().toLowerCase() === 'frozen' ? 'frozen' : 'chilled';
 }
 
+export function safeNum(n, fallback = 0) {
+  const v = Number(n);
+  return Number.isFinite(v) ? v : fallback;
+}
+
 export function round2(n) {
-  return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const v = safeNum(n, 0);
+  return Math.round((v + Number.EPSILON) * 100) / 100;
 }
 
 function resolveProvinceCoords(p) {
@@ -138,8 +144,8 @@ export function calculateLandedCost(input, state) {
   const settings = state.systemSettings;
   const provinces = Array.isArray(state?.provinces) && state.provinces.length ? state.provinces : THAILAND_PROVINCES;
 
-  const weightKg = Math.max(1, Number(input.weightKg || 1000));
-  const farmPricePerKg = Math.max(1, Number(input.farmPricePerKg || 150));
+  const weightKg = Math.max(1, safeNum(input?.weightKg, 1000));
+  const farmPricePerKg = Math.max(1, safeNum(input?.farmPricePerKg, 150));
   const shrimpTotal = round2(weightKg * farmPricePerKg);
   const coldChainType = normalizeColdChainType(input.coldChainType);
   const isFrozen = coldChainType === 'frozen';
@@ -333,14 +339,14 @@ export function calculateLandedCost(input, state) {
   }
 
   // 6. Other Costs
-  const otherCost = Math.max(0, Number(input.otherCost || 0));
+  const otherCost = Math.max(0, safeNum(input?.otherCost, 0));
   const otherStatus = otherCost > 0 ? 'User Input' : 'Verified';
 
   // 7. Transport Loss (Chilled: Drip 2.0–2.5% + Quality 0–2.0% = 2.0–4.5% | Frozen -18°C: 0.5–1.5%)
-  const lossLowPct = isFrozen ? 0.5 : round2(rates.loss.dripLossLowPct + rates.loss.qualityLossLowPct);
-  const lossHighPct = isFrozen ? 1.5 : round2(rates.loss.dripLossHighPct + rates.loss.qualityLossHighPct);
-  const deliveredWeightHigh = round2(weightKg * (1 - lossLowPct / 100)); // Best case (2% loss -> 980 kg)
-  const deliveredWeightLow = round2(weightKg * (1 - lossHighPct / 100)); // High loss case (4.5% loss -> 955 kg)
+  const lossLowPct = isFrozen ? 0.5 : round2(safeNum(rates.loss.dripLossLowPct, 2) + safeNum(rates.loss.qualityLossLowPct, 0));
+  const lossHighPct = isFrozen ? 1.5 : round2(safeNum(rates.loss.dripLossHighPct, 2.5) + safeNum(rates.loss.qualityLossHighPct, 2));
+  const deliveredWeightHigh = Math.max(1, round2(weightKg * (1 - lossLowPct / 100))); // Best case (2% loss -> 980 kg)
+  const deliveredWeightLow = Math.max(1, round2(weightKg * (1 - lossHighPct / 100))); // High loss case (4.5% loss -> 955 kg)
 
   const totalCostLow = round2(shrimpTotal + catchingLow + sortingLow + packingLow + iceLow + packagingLow + transportLow + otherCost);
   const totalCostHigh = round2(shrimpTotal + catchingHigh + sortingHigh + packingHigh + iceHigh + packagingHigh + transportHigh + otherCost);
