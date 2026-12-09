@@ -52,6 +52,7 @@ import { icon } from './icons.js';
 import { HERO_MOTION_SLIDES, renderLandingPage } from './views_landing.js';
 import { getMenusForUser, renderPortalContent } from './views_portal.js';
 import { buildAssistantReply, renderChatbotWidget } from './chatbot.js';
+import { renderProvinceCombobox, bindProvinceComboboxEvents } from './provinceCombobox.js';
 
 const uiState = {
   heroSlideIdx: 0,
@@ -334,7 +335,7 @@ function openAuthModal(defaultTab = 'login') {
       </div>
       <div class="grid-2">
         <div class="form-group"><label class="form-label" for="regContact">เบอร์โทรหรืออีเมล (ใช้เข้าสู่ระบบ)</label><input id="regContact" class="form-control" required placeholder="08x-xxx-xxxx หรือ email@..." /></div>
-        <div class="form-group"><label class="form-label" for="regProvince">จังหวัด</label><select id="regProvince" class="form-control">${provOpts}</select></div>
+        <div class="form-group"><label class="form-label" for="regProvince">จังหวัด</label>${renderProvinceCombobox({ id: 'regProvince', provinces: state.provinces, selectedId: 'chachoengsao' })}</div>
       </div>
       <div class="form-group">
         <label class="form-label" for="regPassword">ตั้งรหัสผ่าน (ขั้นต่ำ 6 ตัวอักษร)</label>
@@ -386,7 +387,7 @@ function openWorkerApplyModal() {
       <div class="grid-2">
         <div class="form-group">
           <label class="form-label" for="waProvinceId">จังหวัดที่รับงานหลัก</label>
-          <select id="waProvinceId" class="form-control">${provOpts}</select>
+          ${renderProvinceCombobox({ id: 'waProvinceId', provinces: state.provinces, selectedId: 'chachoengsao' })}
         </div>
         <div class="form-group">
           <label class="form-label" for="waDistrict">อำเภอที่รับงาน (คั่นด้วยลูกน้ำได้)</label>
@@ -616,7 +617,7 @@ function openOrderNowModal(lotId) {
           </div>
           <div class="form-group">
             <label class="form-label" for="orderNowDestProv">จังหวัดปลายทาง</label>
-            <select id="orderNowDestProv" class="form-control">${provOpts}</select>
+            ${renderProvinceCombobox({ id: 'orderNowDestProv', provinces: state.provinces, selectedId: defaultDest })}
           </div>
         </div>
         <div class="grid-2">
@@ -683,7 +684,7 @@ function openRfqModal(lotId) {
             <input id="rfqDeliveryDate" class="form-control" type="date" value="${defaultDate}" required />
           </div>
         </div>
-        <div class="form-group"><label class="form-label" for="rfqDestProv">จังหวัดปลายทาง</label><select id="rfqDestProv" class="form-control">${provOpts}</select></div>
+        <div class="form-group"><label class="form-label" for="rfqDestProv">จังหวัดปลายทาง</label>${renderProvinceCombobox({ id: 'rfqDestProv', provinces: state.provinces, selectedId: user.provinceId || 'chachoengsao' })}</div>
         <div class="grid-2">
           <div class="form-group">
             <label class="form-label" for="rfqColdChainType">ประเภทห้องเย็น</label>
@@ -1565,6 +1566,7 @@ async function handleRefreshMocPrices() {
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
     bindEvents();
+    bindProvinceComboboxEvents();
     renderApp();
     // รองรับการเปิดหน้า Admin Login โดยตรงผ่าน URL #/admin-login หรือ /admin-login
     if (

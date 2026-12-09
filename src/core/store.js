@@ -20,6 +20,7 @@ import {
   INITIAL_ADMIN_LOGS,
 } from '../data/seed.js';
 import { hashPassword } from './auth.js';
+import { getOrderedProvinces } from '../data/thailandProvinces.js';
 
 export const STORAGE_KEY = 'shrimpmarket_brd_v5';
 
@@ -196,8 +197,13 @@ export function getState() {
     }
     if (parsed.version === 5) {
       const hydrated = hydrateLegacyState(parsed);
+      hydrated.provinces = getOrderedProvinces(hydrated.provinces);
       saveState(hydrated);
       return clone(hydrated);
+    }
+    if (!Array.isArray(parsed.provinces) || parsed.provinces.length < 77 || parsed.provinces[2]?.id !== 'rayong') {
+      parsed.provinces = getOrderedProvinces(parsed.provinces);
+      saveState(parsed);
     }
     return clone(parsed);
   } catch {

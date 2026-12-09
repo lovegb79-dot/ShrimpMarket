@@ -15,6 +15,8 @@
  *   cold truck 1,875, delivered 980–955 kg => 171.20 – 182.45 ฿/kg!
  */
 
+import { THAILAND_PROVINCES, REGION_FALLBACK_COORDS } from '../data/thailandProvinces.js';
+
 const ROAD_FACTOR = 1.22;
 const AVG_SPEED_KMH = 65;
 
@@ -45,17 +47,30 @@ export function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
+function resolveProvinceCoords(p) {
+  if (p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))) {
+    return { lat: Number(p.lat), lng: Number(p.lng) };
+  }
+  const byId = p?.id ? THAILAND_PROVINCES.find((x) => x.id === p.id) : null;
+  if (byId) return { lat: byId.lat, lng: byId.lng };
+  const byRegion = p?.region ? REGION_FALLBACK_COORDS[p.region] : null;
+  return byRegion || REGION_FALLBACK_COORDS.กลาง;
+}
+
 export function haversineDistanceKm(p1, p2) {
   if (!p1 || !p2) return 85;
   if (p1.id && p2.id && p1.id === p2.id) return 28;
+  const c1 = resolveProvinceCoords(p1);
+  const c2 = resolveProvinceCoords(p2);
   const toRad = (d) => (d * Math.PI) / 180;
   const R = 6371;
-  const dLat = toRad(p2.lat - p1.lat);
-  const dLng = toRad(p2.lng - p1.lng);
+  const dLat = toRad(c2.lat - c1.lat);
+  const dLng = toRad(c2.lng - c1.lng);
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(p1.lat)) * Math.cos(toRad(p2.lat)) * Math.sin(dLng / 2) ** 2;
+    Math.cos(toRad(c1.lat)) * Math.cos(toRad(c2.lat)) * Math.sin(dLng / 2) ** 2;
   const straight = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  if (!Number.isFinite(straight)) return 85;
   return round2(Math.max(15, straight * ROAD_FACTOR));
 }
 
@@ -121,7 +136,7 @@ export function evaluateFreshness({ transitHours, tempC, settings, coldChainType
 export function calculateLandedCost(input, state) {
   const rates = state.costRates;
   const settings = state.systemSettings;
-  const provinces = state.provinces;
+  const provinces = Array.isArray(state?.provinces) && state.provinces.length ? state.provinces : THAILAND_PROVINCES;
 
   const weightKg = Math.max(1, Number(input.weightKg || 1000));
   const farmPricePerKg = Math.max(1, Number(input.farmPricePerKg || 150));
@@ -129,8 +144,12 @@ export function calculateLandedCost(input, state) {
   const coldChainType = normalizeColdChainType(input.coldChainType);
   const isFrozen = coldChainType === 'frozen';
 
-  const originProv = provinces.find((p) => p.id === input.originProvinceId) || provinces[0];
-  const destProv = provinces.find((p) => p.id === input.destinationProvinceId) || provinces.find((p) => p.id === 'bangkok') || provinces[0];
+  const findProv = (id) =>
+    provinces.find((p) => p.id === id) ||
+    THAILAND_PROVINCES.find((p) => p.id === id) ||
+    null;
+  const originProv = findProv(input.originProvinceId) || provinces[0] || THAILAND_PROVINCES[0];
+  const destProv = findProv(input.destinationProvinceId) || findProv('bangkok') || provinces[0] || THAILAND_PROVINCES[0];
   const distanceKm = haversineDistanceKm(originProv, destProv);
   const transitHours = round2(distanceKm / AVG_SPEED_KMH);
 

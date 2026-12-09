@@ -13,6 +13,7 @@
  */
 
 import { icon } from './icons.js';
+import { renderProvinceCombobox } from './provinceCombobox.js';
 import { getSpecies, getProvinceName } from '../core/workflow.js';
 import { getLots } from '../services/db.js';
 import { SHRIMP_SPECIES } from '../data/seed.js';
@@ -503,22 +504,15 @@ export function renderLandingPage(state, uiState = {}) {
         </div>
 
         <div class="ecom-filter-group">
-          <div class="ecom-filter-label">จังหวัดฟาร์ม (3 จังหวัดนำร่อง)</div>
-          <div class="ecom-radio-list">
-            <label class="ecom-radio-item">
-              <input type="radio" name="pubProvRadio" value="all" ${filters.provinceId === 'all' ? 'checked' : ''} />
-              <span>ทุกจังหวัดนำร่อง</span>
-            </label>
-            ${pilotProvinces
-              .map(
-                (p) => `
-              <label class="ecom-radio-item">
-                <input type="radio" name="pubProvRadio" value="${p.id}" ${filters.provinceId === p.id ? 'checked' : ''} />
-                <span>จ.${p.nameTh}</span>
-              </label>`
-              )
-              .join('')}
-          </div>
+          <div class="ecom-filter-label">จังหวัดฟาร์ม (77 จังหวัด • นำร่อง 3 จังหวัด)</div>
+          ${renderProvinceCombobox({
+            id: 'pubFilterProvince',
+            provinces: state.provinces,
+            selectedId: filters.provinceId || 'all',
+            includeAll: true,
+            allLabel: 'ทุกจังหวัด',
+            extraClass: 'prov-combobox--compact',
+          })}
         </div>
 
         <div class="ecom-filter-group">

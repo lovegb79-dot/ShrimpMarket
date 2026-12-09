@@ -4,6 +4,8 @@
  * so Admin KPI & Business Dashboard always separates Real vs Sample data.
  */
 
+import { THAILAND_PROVINCES } from './thailandProvinces.js';
+
 export const SHRIMP_SPECIES = Object.freeze([
   {
     id: 'whiteleg',
@@ -91,17 +93,7 @@ export const INITIAL_SYSTEM_SETTINGS = Object.freeze({
   },
 });
 
-export const INITIAL_PROVINCES = [
-  { id: 'chachoengsao', nameTh: 'ฉะเชิงเทรา', region: 'ตะวันออก', isPilot: true, lat: 13.6904, lng: 101.0779 },
-  { id: 'chonburi', nameTh: 'ชลบุรี', region: 'ตะวันออก', isPilot: true, lat: 13.3611, lng: 100.9847 },
-  { id: 'samut_sakhon', nameTh: 'สมุทรสาคร', region: 'กลาง', isPilot: true, lat: 13.5475, lng: 100.2744 },
-  { id: 'bangkok', nameTh: 'กรุงเทพมหานคร', region: 'กลาง', isPilot: false, lat: 13.7563, lng: 100.5018 },
-  { id: 'rayong', nameTh: 'ระยอง', region: 'ตะวันออก', isPilot: false, lat: 12.6833, lng: 101.2378 },
-  { id: 'nakhon_pathom', nameTh: 'นครปฐม', region: 'กลาง', isPilot: false, lat: 13.8199, lng: 100.0622 },
-  { id: 'chiang_mai', nameTh: 'เชียงใหม่', region: 'เหนือ', isPilot: false, lat: 18.7883, lng: 98.9853 },
-  { id: 'khon_kaen', nameTh: 'ขอนแก่น', region: 'อีสาน', isPilot: false, lat: 16.4419, lng: 102.8359 },
-  { id: 'phuket', nameTh: 'ภูเก็ต', region: 'ใต้', isPilot: false, lat: 7.8804, lng: 98.3923 },
-];
+export const INITIAL_PROVINCES = THAILAND_PROVINCES.map((p) => ({ ...p }));
 
 export const INITIAL_COST_RATES = {
   catching: {

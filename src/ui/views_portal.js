@@ -20,6 +20,7 @@ import {
 import { calculateLandedCost } from '../core/landedCost.js';
 import { renderCalculatorView } from './views_calculator.js';
 import { renderMocPricesSection } from './views_landing.js';
+import { renderProvinceCombobox } from './provinceCombobox.js';
 
 export const ROLE_MENUS = {
   farmer: [
@@ -335,7 +336,7 @@ function renderFarmerTab(state, user, tab, uiContext = {}) {
           </div>
           <div class="form-group">
             <label class="form-label" for="profProvinceId">จังหวัด (Province)</label>
-            <select id="profProvinceId" class="form-control">${provOpts}</select>
+            ${renderProvinceCombobox({ id: 'profProvinceId', provinces: state.provinces, selectedId: user.provinceId || 'chachoengsao' })}
           </div>
           <div class="form-group">
             <label class="form-label" for="profMonthlyCapacity">กำลังการผลิตต่อเดือน (กก./เดือน)</label>
@@ -384,7 +385,7 @@ function renderFarmerTab(state, user, tab, uiContext = {}) {
         <div class="grid-2">
           <div class="form-group"><label class="form-label">ชนิดกุ้ง</label><select id="lotSpeciesId" class="form-control">${speciesOpts}</select></div>
           <div class="form-group"><label class="form-label">ชื่อบ่อ / ล็อต</label><input id="lotPondName" class="form-control" value="${isPre ? 'บ่อ 6 (แผนจับรอบเช้า)' : 'ล็อตพร้อมส่ง เช้านี้'}" required /></div>
-          <div class="form-group"><label class="form-label">จังหวัดฟาร์ม</label><select id="lotProvinceId" class="form-control">${provOpts}</select></div>
+          <div class="form-group"><label class="form-label">จังหวัดฟาร์ม</label>${renderProvinceCombobox({ id: 'lotProvinceId', provinces: state.provinces, selectedId: user.provinceId || 'chachoengsao' })}</div>
           <div class="form-group">
             <label class="form-label" for="lotColdChainType">ประเภทขนส่งห้องเย็น (2 แบบ)</label>
             <select id="lotColdChainType" class="form-control">
@@ -458,10 +459,7 @@ function renderFarmerTab(state, user, tab, uiContext = {}) {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" for="crewFilterProvince">จังหวัดที่รับงาน</label>
-            <select id="crewFilterProvince" class="form-control">
-              <option value="all" ${(cf.provinceId || 'all') === 'all' ? 'selected' : ''}>ทุกจังหวัด</option>
-              ${state.provinces.map((p) => `<option value="${p.id}" ${cf.provinceId === p.id ? 'selected' : ''}>${p.nameTh}</option>`).join('')}
-            </select>
+            ${renderProvinceCombobox({ id: 'crewFilterProvince', provinces: state.provinces, selectedId: cf.provinceId || 'all', includeAll: true, allLabel: 'ทุกจังหวัด' })}
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" for="crewFilterDistrict">ค้นหาอำเภอ</label>
@@ -646,9 +644,7 @@ function renderBuyerTab(state, user, tab, uiContext) {
                   </div>
                   <div class="form-group">
                     <label class="form-label" for="pdpDestProv">จังหวัดปลายทางผู้ซื้อ</label>
-                    <select id="pdpDestProv" class="form-control">
-                      ${state.provinces.map((p) => `<option value="${p.id}" ${p.id === destProvId ? 'selected' : ''}>${p.nameTh}</option>`).join('')}
-                    </select>
+                    ${renderProvinceCombobox({ id: 'pdpDestProv', provinces: state.provinces, selectedId: destProvId })}
                   </div>
                 </div>
                 <div class="grid-2">
@@ -741,10 +737,7 @@ function renderBuyerTab(state, user, tab, uiContext) {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label">จังหวัดต้นทาง</label>
-            <select id="filterProvince" class="form-control">
-              <option value="all">ทุกจังหวัด</option>
-              ${state.provinces.map((p) => `<option value="${p.id}" ${provinceId === p.id ? 'selected' : ''}>${p.nameTh}</option>`).join('')}
-            </select>
+            ${renderProvinceCombobox({ id: 'filterProvince', provinces: state.provinces, selectedId: provinceId || 'all', includeAll: true, allLabel: 'ทุกจังหวัด' })}
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label">ประเภทขนส่งห้องเย็น</label>
@@ -853,7 +846,7 @@ function renderBuyerTab(state, user, tab, uiContext) {
         <div class="grid-4">
           <div class="form-group" style="margin:0;"><label class="form-label">ชนิดกุ้ง</label><select id="demSpeciesId" class="form-control">${speciesOpts}</select></div>
           <div class="form-group" style="margin:0;"><label class="form-label">ปริมาณ (กก.)</label><input id="demVolumeKg" class="form-control" type="number" value="500" required /></div>
-          <div class="form-group" style="margin:0;"><label class="form-label">จังหวัดปลายทาง</label><select id="demDestProv" class="form-control">${provOpts}</select></div>
+          <div class="form-group" style="margin:0;"><label class="form-label">จังหวัดปลายทาง</label>${renderProvinceCombobox({ id: 'demDestProv', provinces: state.provinces, selectedId: user.provinceId || 'chachoengsao' })}</div>
           <div class="form-group" style="margin:0;"><label class="form-label">งบต้นทุนถึงมือสูงสุด (บ./กก.)</label><input id="demMaxPrice" class="form-control" type="number" value="190" required /></div>
         </div>
         <button type="submit" class="btn btn--primary" style="margin-top:12px;">ลงประกาศความต้องการซื้อ</button>

@@ -5,6 +5,7 @@
 import { calculateLandedCost } from '../core/landedCost.js';
 import { getSpecies, getProvinceName } from '../core/workflow.js';
 import { icon } from './icons.js';
+import { renderProvinceCombobox } from './provinceCombobox.js';
 
 const STATUS_BADGE_MAP = {
   Verified: 'badge--green',
@@ -111,11 +112,11 @@ export function renderCalculatorView(state, activeUser, calcState) {
           </div>
           <div class="form-group">
             <label class="form-label" for="calcOriginProv">จังหวัดต้นทาง (ฟาร์ม)</label>
-            <select id="calcOriginProv" class="form-control">${provinceOpts(calcState.originProvinceId)}</select>
+            ${renderProvinceCombobox({ id: 'calcOriginProv', provinces: state.provinces, selectedId: calcState.originProvinceId, showRegion: true })}
           </div>
           <div class="form-group">
             <label class="form-label" for="calcDestProv">จังหวัดปลายทาง (ผู้ซื้อ)</label>
-            <select id="calcDestProv" class="form-control">${provinceOpts(calcState.destinationProvinceId)}</select>
+            ${renderProvinceCombobox({ id: 'calcDestProv', provinces: state.provinces, selectedId: calcState.destinationProvinceId, showRegion: true })}
           </div>
           <div class="form-group">
             <label class="form-label" for="calcCatchingMode">รูปแบบแรงงานจับ/คัด/แพ็ก</label>
