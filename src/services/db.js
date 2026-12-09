@@ -694,19 +694,33 @@ export function registerUser(payload) {
     if (client) {
       const userUuid = ensureUuid(res.user.id, USER_LOCAL_TO_UUID);
       const provUuid = LOCATION_CODE_TO_UUID[res.user.provinceId] || LOCATION_CODE_TO_UUID.chachoengsao;
-      client.from('users').upsert([{
-        id: userUuid,
-        display_name: res.user.name,
-        email: res.user.email || null,
-        phone: res.user.phone || null,
-        line_id: res.user.lineId || null,
-        province_id: provUuid,
-        is_active: true,
-        pdpa_consent_at: new Date().toISOString(),
-        is_sample: false,
-      }]).then(() => {
-        client.from('user_roles').insert([{ user_id: userUuid, role: res.user.role }]).then(() => {}).catch(() => {});
-      }).catch(() => {});
+      client
+        .from('users')
+        .upsert([{
+          id: userUuid,
+          display_name: res.user.name,
+          email: res.user.email || null,
+          phone: res.user.phone || null,
+          line_id: res.user.lineId || null,
+          province_id: provUuid,
+          is_active: true,
+          pdpa_consent_at: new Date().toISOString(),
+          is_sample: false,
+        }])
+        .select('id')
+        .then(async ({ data: userRows, error: userErr }) => {
+          if (userErr) return;
+          const savedUserId = (Array.isArray(userRows) && userRows[0]?.id) || userUuid;
+          const { data: existingRoles } = await client
+            .from('user_roles')
+            .select('id')
+            .eq('user_id', savedUserId)
+            .limit(1);
+          if (!Array.isArray(existingRoles) || existingRoles.length === 0) {
+            await client.from('user_roles').insert([{ user_id: savedUserId, role: res.user.role }]);
+          }
+        })
+        .catch(() => {});
     }
   }
   return res;
@@ -1187,21 +1201,44 @@ export async function saveLineOnboardingToSupabase(payload = {}) {
   try {
     const userUuid = ensureUuid(payload.userId || `line_${reqBody.line_user_id}`);
     const provUuid = LOCATION_CODE_TO_UUID[reqBody.province_id] || LOCATION_CODE_TO_UUID.chachoengsao;
-    await client.from('users').upsert([{
-      id: userUuid,
-      display_name: reqBody.display_name,
-      email: reqBody.email || null,
-      phone: reqBody.phone || null,
-      line_id: reqBody.line_user_id,
-      province_id: provUuid,
-      is_active: true,
-      pdpa_consent_at: new Date().toISOString(),
-      is_sample: false,
-      updated_at: new Date().toISOString(),
-    }]);
-    await client.from('user_roles').insert([{ user_id: userUuid, role: reqBody.role }]).catch(() => {});
-    logAdminEventToSupabase(userUuid, 'LINE_ONBOARDING_REGISTER', 'users', `role=${reqBody.role} line=${reqBody.line_user_id}`);
-    return { ok: true, via: 'supabase_client', user: { id: userUuid } };
+    const { data: userRows, error: userErr } = await client
+      .from('users')
+      .upsert([{
+        id: userUuid,
+        display_name: reqBody.display_name,
+        email: reqBody.email || null,
+        phone: reqBody.phone || null,
+        line_id: reqBody.line_user_id,
+        province_id: provUuid,
+        is_active: true,
+        pdpa_consent_at: new Date().toISOString(),
+        is_sample: false,
+        updated_at: new Date().toISOString(),
+      }])
+      .select('id');
+
+    if (userErr) {
+      throw new Error(userErr.message || 'Supabase users upsert failed');
+    }
+
+    const savedUserId = (Array.isArray(userRows) && userRows[0]?.id) || userUuid;
+    const { data: existingRoles } = await client
+      .from('user_roles')
+      .select('id, role')
+      .eq('user_id', savedUserId)
+      .limit(1);
+
+    if (!Array.isArray(existingRoles) || existingRoles.length === 0) {
+      const { error: roleErr } = await client
+        .from('user_roles')
+        .insert([{ user_id: savedUserId, role: reqBody.role }]);
+      if (roleErr) {
+        throw new Error(roleErr.message || 'Supabase user_roles insert failed');
+      }
+    }
+
+    logAdminEventToSupabase(savedUserId, 'LINE_ONBOARDING_REGISTER', 'user_roles', `role=${reqBody.role} line=${reqBody.line_user_id}`);
+    return { ok: true, via: 'supabase_client', roleSaved: true, user: { id: savedUserId, role: reqBody.role } };
   } catch (err) {
     return { ok: false, via: 'local_only', error: String(err?.message || err) };
   }

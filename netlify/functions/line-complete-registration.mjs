@@ -149,63 +149,71 @@ export default async (req) => {
       savedUser = rows[0];
     }
 
-    // 2. บันทึกบทบาท (role) ลงตาราง public.user_roles
-    if (savedUser?.id) {
-      const existingRoleRes = await fetch(
-        `${baseUrl}/rest/v1/user_roles?user_id=eq.${encodeURIComponent(savedUser.id)}&select=id,role&limit=1`,
-        { method: 'GET', headers, signal: AbortSignal.timeout(8000) }
-      );
-      const existingRoles = existingRoleRes.ok ? await existingRoleRes.json().catch(() => []) : [];
-      if (Array.isArray(existingRoles) && existingRoles.length > 0) {
-        await fetch(`${baseUrl}/rest/v1/user_roles?id=eq.${encodeURIComponent(existingRoles[0].id)}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({ role }),
-          signal: AbortSignal.timeout(8000),
-        });
-      } else {
-        await fetch(`${baseUrl}/rest/v1/user_roles`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify([{ user_id: savedUser.id, role }]),
-          signal: AbortSignal.timeout(8000),
-        });
-      }
-
-      // 3. บันทึก Log การสมัคร/เข้าสู่ระบบลง admin_logs
-      await fetch(`${baseUrl}/rest/v1/admin_logs`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify([{
-          actor_id: savedUser.id,
-          action: 'LINE_ONBOARDING_REGISTER',
-          entity: 'users',
-          after_data: {
-            line_user_id: lineUserId,
-            display_name: displayName,
-            role,
-            phone,
-            email,
-            province_code: provinceCode,
-            district: body?.district || null,
-            company_name: body?.company_name || null,
-            jorsorkor13: body?.jorsorkor13 || null,
-            sample_apd_no: body?.sample_apd_no || null,
-          },
-        }]),
-        signal: AbortSignal.timeout(6000),
-      }).catch(() => {});
+    // 2. บันทึกบทบาท (role) และ user_id ลงตาราง public.user_roles ทันทีหลังสร้าง/อัปเดตผู้ใช้
+    if (!savedUser?.id) {
+      throw new Error('Supabase did not return saved user id');
     }
+
+    const existingRoleRes = await fetch(
+      `${baseUrl}/rest/v1/user_roles?user_id=eq.${encodeURIComponent(savedUser.id)}&select=id,role&limit=1`,
+      { method: 'GET', headers, signal: AbortSignal.timeout(8000) }
+    );
+    const existingRoles = existingRoleRes.ok ? await existingRoleRes.json().catch(() => []) : [];
+    let savedRoleRecord = null;
+
+    if (Array.isArray(existingRoles) && existingRoles.length > 0) {
+      // ล็อกบทบาทเดิมหากมีอยู่แล้ว หรืออัปเดตหากยังว่าง
+      savedRoleRecord = existingRoles[0];
+    } else {
+      const insertRoleRes = await fetch(`${baseUrl}/rest/v1/user_roles`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'return=representation' },
+        body: JSON.stringify([{ user_id: savedUser.id, role }]),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!insertRoleRes.ok) {
+        const errText = await insertRoleRes.text().catch(() => '');
+        throw new Error(`Supabase user_roles insert failed (HTTP ${insertRoleRes.status}): ${errText}`);
+      }
+      const insertedRoleRows = await insertRoleRes.json().catch(() => []);
+      savedRoleRecord = insertedRoleRows[0] || { user_id: savedUser.id, role };
+    }
+
+    // 3. บันทึก Log การสมัคร/เข้าสู่ระบบลง admin_logs
+    await fetch(`${baseUrl}/rest/v1/admin_logs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify([{
+        actor_id: savedUser.id,
+        action: 'LINE_ONBOARDING_REGISTER',
+        entity: 'user_roles',
+        after_data: {
+          user_id: savedUser.id,
+          line_user_id: lineUserId,
+          display_name: displayName,
+          role: savedRoleRecord?.role || role,
+          phone,
+          email,
+          province_code: provinceCode,
+          district: body?.district || null,
+          company_name: body?.company_name || null,
+          jorsorkor13: body?.jorsorkor13 || null,
+          sample_apd_no: body?.sample_apd_no || null,
+        },
+      }]),
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => {});
 
     return jsonResponse({
       ok: true,
+      roleSaved: Boolean(savedRoleRecord),
       user: {
-        id: savedUser?.id || null,
+        id: savedUser.id,
         display_name: displayName,
         phone,
         email,
         line_id: lineUserId,
-        role,
+        role: savedRoleRecord?.role || role,
       },
     });
   } catch (err) {
