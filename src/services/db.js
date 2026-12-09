@@ -1206,3 +1206,48 @@ export async function saveLineOnboardingToSupabase(payload = {}) {
     return { ok: false, via: 'local_only', error: String(err?.message || err) };
   }
 }
+
+
+/**
+ * ตรวจสอบ LINE ID ในตาราง `public.users` (และ `public.user_roles`) บน Supabase ก่อนแสดงฟอร์มลงทะเบียน
+ * หากพบว่ามีข้อมูลและบทบาทอยู่แล้ว จะคืน `{ found: true, user, role }` เพื่อข้ามไปหน้าหลักทันที
+ */
+export async function lookupLineUserInSupabaseClient(lineId) {
+  const cleanLineId = String(lineId || '').trim();
+  if (!cleanLineId) return { found: false, user: null, role: null };
+  const client = getSupabaseClient();
+  if (!client) return { found: false, user: null, role: null };
+
+  try {
+    const { data: users, error } = await client
+      .from('users')
+      .select('*')
+      .eq('line_id', cleanLineId)
+      .limit(1);
+
+    if (error || !Array.isArray(users) || users.length === 0) {
+      return { found: false, user: null, role: null };
+    }
+
+    const dbUser = users[0];
+    let role = dbUser.role || null;
+    if (!role && dbUser.id) {
+      const { data: roleRows } = await client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', dbUser.id)
+        .limit(1);
+      if (Array.isArray(roleRows) && roleRows.length > 0) {
+        role = roleRows[0].role || null;
+      }
+    }
+
+    return {
+      found: Boolean(dbUser && role),
+      user: dbUser,
+      role,
+    };
+  } catch {
+    return { found: false, user: null, role: null };
+  }
+}

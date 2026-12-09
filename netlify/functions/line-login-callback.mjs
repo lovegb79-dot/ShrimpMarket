@@ -131,8 +131,8 @@ export async function lookupLineUserInSupabase({ supabaseUrl, serviceRoleKey, pr
   };
   const nowIso = new Date().toISOString();
 
-  // ค้นหาผู้ใช้ใน public.users ด้วย line_id
-  const lookupUrl = `${baseUrl}/rest/v1/${encodeURIComponent(table)}?line_id=eq.${encodeURIComponent(profile.userId)}&select=id,display_name,email,phone,line_id,province_id,is_active&limit=1`;
+  // ค้นหาผู้ใช้ใน public.users ด้วย line_id (ดึงทุกคอลัมน์เพื่อรองรับทั้ง users.role และ user_roles)
+  const lookupUrl = `${baseUrl}/rest/v1/${encodeURIComponent(table)}?line_id=eq.${encodeURIComponent(profile.userId)}&select=*&limit=1`;
   const lookupRes = await fetch(lookupUrl, {
     method: 'GET',
     headers,
@@ -156,7 +156,7 @@ export async function lookupLineUserInSupabase({ supabaseUrl, serviceRoleKey, pr
     };
   }
 
-  // ตรวจสอบบทบาท (role) ในตาราง public.user_roles
+  // ตรวจสอบบทบาท (role) จากทั้งตาราง public.user_roles และคอลัมน์ users.role (ถ้ามี)
   const roleUrl = `${baseUrl}/rest/v1/user_roles?user_id=eq.${encodeURIComponent(existingUser.id)}&select=role&limit=1`;
   const roleRes = await fetch(roleUrl, {
     method: 'GET',
@@ -164,15 +164,15 @@ export async function lookupLineUserInSupabase({ supabaseUrl, serviceRoleKey, pr
     signal: AbortSignal.timeout(8000),
   });
   const roleRows = roleRes.ok ? await roleRes.json().catch(() => []) : [];
-  const existingRole = Array.isArray(roleRows) && roleRows.length > 0 ? roleRows[0].role : null;
+  const roleFromTable = Array.isArray(roleRows) && roleRows.length > 0 ? roleRows[0].role : null;
+  const existingRole = roleFromTable || existingUser.role || null;
 
-  // หากยังไม่มี role หรือยังไม่ได้กรอกข้อมูลจำเป็น (เบอร์โทร) -> บังคับเข้าหน้าลงทะเบียนข้อมูลเพิ่มเติม
-  const hasCompleteRegistration = Boolean(existingRole && existingUser.phone);
-  if (!hasCompleteRegistration) {
+  // หากพบว่ามีข้อมูลใน users และมีบทบาท (role) อยู่แล้ว -> ข้ามฟอร์มและเข้าหน้าหลักทันที
+  if (!existingRole) {
     return {
       isNewUser: false,
       onboardingRequired: true,
-      role: existingRole || null,
+      role: null,
       user: existingUser,
     };
   }

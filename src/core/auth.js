@@ -741,3 +741,59 @@ export function completeLineOnboardingRegistration({
   writeSessionToken(token);
   return { ok: true, user: sanitizeUser(user) };
 }
+
+
+/**
+ * เปิดเซสชันเข้าสู่ระบบทันทีสำหรับผู้ใช้ LINE ที่ตรวจพบในตาราง users และมีบทบาทอยู่แล้ว (ไม่ต้องกรอกฟอร์มซ้ำ)
+ */
+export function loginExistingLineUser({ userId, lineUserId, displayName, role, phone = '', email = '' } = {}) {
+  const allowedRoles = ['farmer', 'buyer', 'crew_leader', 'transport_provider', 'admin', 'super_admin'];
+  if (!allowedRoles.includes(role)) {
+    return { ok: false, error: 'ไม่พบบทบาทผู้ใช้งาน' };
+  }
+  const state = getState();
+  const cleanLineId = String(lineUserId || '').trim();
+  const cleanName = String(displayName || 'ผู้ใช้ LINE').trim();
+
+  let user = state.users.find(
+    (u) => (userId && u.id === userId) || (cleanLineId && u.lineId && String(u.lineId) === cleanLineId)
+  );
+  if (!user) {
+    const newId = userId || uid('usr_line');
+    user = {
+      id: newId,
+      username: `line_${cleanLineId.slice(0, 12) || Date.now().toString(36)}`,
+      email: String(email || '').trim().toLowerCase(),
+      passwordHash: hashPassword(generateLineOAuthState(), `line_${newId}`),
+      role,
+      roleLocked: true,
+      tier: role === 'buyer' ? 'free' : undefined,
+      name: cleanName,
+      contactName: cleanName,
+      phone: String(phone || '').trim(),
+      lineId: cleanLineId || newId,
+      provinceId: 'chachoengsao',
+      verified: false,
+      rfqUsedThisMonth: 0,
+      hasUsedProPromo: false,
+      proRequestPending: false,
+      failedAttempts: 0,
+      lockedUntil: null,
+      authProvider: 'line',
+      is_sample: false,
+    };
+    state.users.push(user);
+  } else {
+    user.role = role;
+    user.roleLocked = true;
+    if (phone) user.phone = String(phone).trim();
+    if (email) user.email = String(email).trim().toLowerCase();
+  }
+
+  appendSecurityLog(state, 'LINE_LOGIN_SUCCESS', cleanLineId || user.name, `เข้าสู่ระบบด้วย LINE อัตโนมัติ (${role})`);
+  saveState(state);
+
+  const token = encodeToken({ userId: user.id, role: user.role, issuedAt: Date.now() });
+  writeSessionToken(token);
+  return { ok: true, user: sanitizeUser(user) };
+}

@@ -22,6 +22,7 @@ import {
   buildLineLoginAuthorizeUrl,
   verifyAndCompleteLineLogin,
   completeLineOnboardingRegistration,
+  loginExistingLineUser,
 } from '../core/auth.js';
 import {
   submitFarmApdVerification,
@@ -54,6 +55,7 @@ import {
   fetchLiveMocPricesFromSupabase,
   syncLiveMocPricesFromSource,
   saveLineOnboardingToSupabase,
+  lookupLineUserInSupabaseClient,
 } from '../services/db.js';
 import { DEFAULT_LIVE_WHITELEG_PRICES } from '../data/mocPrices.js';
 import { icon } from './icons.js';
@@ -1810,7 +1812,7 @@ function openLineOnboardingModal(lineProfile = {}) {
   openModal('ลงทะเบียนข้อมูลเพิ่มเติมสำหรับผู้ใช้ LINE', html);
 }
 
-function handleLineLoginCallbackIfPresent() {
+async function handleLineLoginCallbackIfPresent() {
   if (typeof window === 'undefined' || !window.location) return false;
   const params = new URLSearchParams(window.location.search || '');
   const isCallbackPath = window.location.pathname.endsWith('/callback');
@@ -1856,8 +1858,29 @@ function handleLineLoginCallbackIfPresent() {
     return true;
   }
 
-  // ผู้ใช้ใหม่หรือยังไม่ได้เลือกบทบาท -> เปิด Modal ลงทะเบียนข้อมูลเพิ่มเติมทันที (ไม่ default เป็น buyer)
+  // ก่อนแสดงฟอร์มลงทะเบียน ให้ดึง LINE ID ไปตรวจสอบในตาราง users บน Supabase อีกครั้ง
   if (res.needsOnboarding) {
+    const lineIdToCheck = res.lineProfile?.lineUserId || '';
+    if (lineIdToCheck) {
+      const dbLookup = await lookupLineUserInSupabaseClient(lineIdToCheck);
+      if (dbLookup.found && dbLookup.role) {
+        const autoLogin = loginExistingLineUser({
+          userId: dbLookup.user?.id || res.lineProfile?.userId,
+          lineUserId: lineIdToCheck,
+          displayName: dbLookup.user?.display_name || res.lineProfile?.displayName,
+          role: dbLookup.role,
+          phone: dbLookup.user?.phone || res.lineProfile?.phone || '',
+          email: dbLookup.user?.email || res.lineProfile?.email || '',
+        });
+        if (autoLogin.ok) {
+          uiState.activeTab = null;
+          renderApp();
+          showToast(`เข้าสู่ระบบด้วย LINE สำเร็จ: ${autoLogin.user.name}`, 'success');
+          return true;
+        }
+      }
+    }
+
     uiState.pendingLineProfile = res.lineProfile;
     renderApp();
     openLineOnboardingModal(res.lineProfile);
@@ -2017,10 +2040,8 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
     bindEvents();
     bindProvinceComboboxEvents();
-    const handledLineCallback = handleLineLoginCallbackIfPresent();
-    if (!handledLineCallback) {
-      renderApp();
-    }
+    renderApp();
+    handleLineLoginCallbackIfPresent();
     // รองรับการเปิดหน้า Admin Login โดยตรงผ่าน URL #/admin-login หรือ /admin-login
     if (
       !getCurrentSessionUser() &&
