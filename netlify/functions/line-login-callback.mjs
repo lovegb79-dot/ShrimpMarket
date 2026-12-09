@@ -223,14 +223,27 @@ export default async (req) => {
   const lineErrorDesc = url.searchParams.get('error_description');
 
   if (lineError) {
-    return jsonResponse(
-      {
-        ok: false,
-        error: lineError,
-        error_description: lineErrorDesc || 'LINE Login was cancelled or denied',
+    if (wantsJsonResponse(req, url)) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: lineError,
+          error_description: lineErrorDesc || 'LINE Login was cancelled or denied',
+        },
+        400
+      );
+    }
+    const errRedirect = new URL(getEnv('LINE_LOGIN_SUCCESS_URL') || `${url.origin}/callback`);
+    errRedirect.searchParams.set('line_login', 'error');
+    errRedirect.searchParams.set('error', lineError);
+    if (state) errRedirect.searchParams.set('state', state);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: errRedirect.toString(),
+        'Cache-Control': 'no-store',
       },
-      400
-    );
+    });
   }
 
   if (!code) {
@@ -312,9 +325,10 @@ export default async (req) => {
       return jsonResponse(responsePayload, 200);
     }
 
-    const successUrl = new URL(getEnv('LINE_LOGIN_SUCCESS_URL') || `${url.origin}/`);
+    const successUrl = new URL(getEnv('LINE_LOGIN_SUCCESS_URL') || `${url.origin}/callback`);
     successUrl.searchParams.set('line_login', 'success');
     successUrl.searchParams.set('user_id', String(user.id || ''));
+    successUrl.searchParams.set('line_id', String(profile.userId || ''));
     successUrl.searchParams.set('display_name', String(user.display_name || profile.displayName || ''));
     if (state) {
       successUrl.searchParams.set('state', state);

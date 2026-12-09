@@ -15,6 +15,10 @@ import {
   loginWithCredentials,
   quickDemoLogin,
   logout,
+  generateLineOAuthState,
+  saveLineOAuthState,
+  buildLineLoginAuthorizeUrl,
+  verifyAndCompleteLineLogin,
 } from '../core/auth.js';
 import {
   submitFarmApdVerification,
@@ -289,6 +293,14 @@ function openAuthModal(defaultTab = 'login') {
       <button type="button" class="auth-tab ${defaultTab === 'login' ? 'is-active' : ''}" data-auth-switch="login">เข้าสู่ระบบ</button>
       <button type="button" class="auth-tab ${defaultTab === 'register' ? 'is-active' : ''}" data-auth-switch="register">สมัครสมาชิกใหม่</button>
     </div>
+
+    <div class="line-oauth-block">
+      <button type="button" id="lineOAuthLoginBtn" class="btn btn--line-oauth btn--block" data-action="line-oauth-login">
+        ${icon('line', 20)} <span>เข้าสู่ระบบด้วย LINE</span>
+      </button>
+    </div>
+
+    <div class="auth-divider" aria-hidden="true"><span>หรือดำเนินการต่อด้วยบัญชี ShrimpMarket</span></div>
 
     <div id="authErrorBox" class="alert alert--danger" hidden></div>
 
@@ -1047,6 +1059,8 @@ function bindEvents() {
     } else if (action === 'open-admin-login') {
       e.preventDefault();
       openAdminLoginModal();
+    } else if (action === 'line-oauth-login') {
+      startLineOAuthLogin();
     } else if (action === 'refresh-moc-prices') {
       handleRefreshMocPrices();
     } else if (action === 'calc-lot') {
@@ -1563,11 +1577,72 @@ async function handleRefreshMocPrices() {
   renderApp();
 }
 
+function startLineOAuthLogin() {
+  const oauthState = generateLineOAuthState();
+  saveLineOAuthState(oauthState);
+  const authorizeUrl = buildLineLoginAuthorizeUrl(oauthState);
+  if (typeof window !== 'undefined' && window.location) {
+    window.location.assign(authorizeUrl);
+  }
+}
+
+function handleLineLoginCallbackIfPresent() {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const params = new URLSearchParams(window.location.search || '');
+  const isCallbackPath = window.location.pathname.endsWith('/callback');
+  const hasLineParams = params.has('line_login') || (isCallbackPath && params.has('state'));
+  if (!isCallbackPath && !hasLineParams) return false;
+
+  const res = verifyAndCompleteLineLogin({
+    returnedState: params.get('state'),
+    lineLoginStatus: params.get('line_login'),
+    userId: params.get('user_id'),
+    lineId: params.get('line_id'),
+    displayName: params.get('display_name'),
+    role: params.get('role'),
+    error: params.get('error'),
+  });
+
+  // ล้างพารามิเตอร์ออกจาก URL หลังตรวจสอบ state เสร็จสิ้น
+  try {
+    window.history.replaceState({}, '', '/');
+  } catch {}
+
+  if (!res.ok) {
+    renderApp();
+    showToast(res.error, 'danger');
+    if (res.code === 'STATE_MISMATCH') {
+      openModal(
+        'แจ้งเตือนความปลอดภัย (LINE Login)',
+        `
+          <div class="alert alert--danger" style="margin-bottom:14px;">
+            ${icon('alert-triangle', 18)}
+            <span>${res.error}</span>
+          </div>
+          <div class="action-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn--outline" data-action="close-modal">ปิดหน้าต่าง</button>
+            <button type="button" class="btn btn--line-oauth" data-action="line-oauth-login">${icon('line', 18)} <span>ลองเข้าสู่ระบบด้วย LINE อีกครั้ง</span></button>
+          </div>
+        `
+      );
+    }
+    return true;
+  }
+
+  uiState.activeTab = null;
+  renderApp();
+  showToast(`เข้าสู่ระบบด้วย LINE สำเร็จ: ${res.user.name}`, 'success');
+  return true;
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
     bindEvents();
     bindProvinceComboboxEvents();
-    renderApp();
+    const handledLineCallback = handleLineLoginCallbackIfPresent();
+    if (!handledLineCallback) {
+      renderApp();
+    }
     // รองรับการเปิดหน้า Admin Login โดยตรงผ่าน URL #/admin-login หรือ /admin-login
     if (
       !getCurrentSessionUser() &&

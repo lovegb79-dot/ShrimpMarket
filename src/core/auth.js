@@ -399,3 +399,187 @@ export function quickDemoLogin(userId) {
   writeSessionToken(token);
   return { ok: true, user: sanitizeUser(user) };
 }
+
+
+/* ==================== LINE LOGIN OAUTH 2.1 (CSRF STATE GUARD) ==================== */
+
+export const LINE_OAUTH_STATE_STORAGE_KEY = 'shrimpmarket_line_oauth_state_v1';
+
+export const LINE_OAUTH_CONFIG = Object.freeze({
+  authorizeBaseUrl: 'https://access.line.me/oauth2/v2.1/authorize',
+  responseType: 'code',
+  clientId: '2013093196',
+  redirectUri: 'https://shrimpmarket001.netlify.app/.netlify/functions/line-login-callback',
+  scope: 'openid profile',
+});
+
+let memoryLineOAuthState = null;
+
+/**
+ * สุ่มค่า state ความยาว 32 ตัวอักษรสำหรับป้องกัน CSRF ใน LINE Login OAuth
+ */
+export function generateLineOAuthState() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().replace(/-/g, '').slice(0, 32);
+    }
+  } catch {}
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let out = '';
+  for (let i = 0; i < 32; i++) {
+    out += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return out;
+}
+
+/**
+ * บันทึกค่า state ไว้ใน sessionStorage (พร้อม in-memory fallback) ก่อน Redirect ไป LINE
+ */
+export function saveLineOAuthState(stateValue) {
+  const clean = String(stateValue || '').trim();
+  memoryLineOAuthState = clean || null;
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.sessionStorage) {
+      if (clean) globalThis.sessionStorage.setItem(LINE_OAUTH_STATE_STORAGE_KEY, clean);
+      else globalThis.sessionStorage.removeItem(LINE_OAUTH_STATE_STORAGE_KEY);
+    }
+  } catch {}
+  return clean;
+}
+
+/**
+ * อ่านและลบค่า state จาก sessionStorage แบบใช้ครั้งเดียว (One-Time Use)
+ */
+export function consumeLineOAuthState() {
+  let saved = memoryLineOAuthState;
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.sessionStorage) {
+      const stored = globalThis.sessionStorage.getItem(LINE_OAUTH_STATE_STORAGE_KEY);
+      if (stored) saved = stored;
+      globalThis.sessionStorage.removeItem(LINE_OAUTH_STATE_STORAGE_KEY);
+    }
+  } catch {}
+  memoryLineOAuthState = null;
+  return saved || null;
+}
+
+/**
+ * สร้าง LINE Login Authorize URL พร้อม URL-encode พารามิเตอร์ทั้งหมด
+ */
+export function buildLineLoginAuthorizeUrl(stateValue) {
+  const safeState = String(stateValue || '').trim() || generateLineOAuthState();
+  const query = [
+    `response_type=${encodeURIComponent(LINE_OAUTH_CONFIG.responseType)}`,
+    `client_id=${encodeURIComponent(LINE_OAUTH_CONFIG.clientId)}`,
+    `redirect_uri=${encodeURIComponent(LINE_OAUTH_CONFIG.redirectUri)}`,
+    `state=${encodeURIComponent(safeState)}`,
+    `scope=${encodeURIComponent(LINE_OAUTH_CONFIG.scope)}`,
+  ].join('&');
+  return `${LINE_OAUTH_CONFIG.authorizeBaseUrl}?${query}`;
+}
+
+/**
+ * ตรวจสอบค่า state ที่กลับมาจาก LINE Callback และดำเนินการเข้าสู่ระบบตาม Role
+ * หากค่า state ไม่ตรงกัน จะปฏิเสธการเข้าสู่ระบบและบันทึกเหตุการณ์ความปลอดภัยทันที
+ */
+export function verifyAndCompleteLineLogin({
+  returnedState,
+  lineLoginStatus,
+  userId,
+  lineId,
+  displayName,
+  role,
+  error,
+} = {}) {
+  const state = getState();
+  const savedState = consumeLineOAuthState();
+  const cleanReturned = String(returnedState || '').trim();
+
+  if (!savedState || !cleanReturned || savedState !== cleanReturned) {
+    appendSecurityLog(
+      state,
+      'LINE_OAUTH_STATE_MISMATCH',
+      lineId || displayName || 'unknown',
+      'ปฏิเสธการเข้าสู่ระบบด้วย LINE เนื่องจากค่า state ไม่ตรงกับที่บันทึกไว้ (ป้องกัน CSRF)',
+      true
+    );
+    saveState(state);
+    return {
+      ok: false,
+      code: 'STATE_MISMATCH',
+      error: 'ปฏิเสธการเข้าสู่ระบบด้วย LINE: ค่า state ไม่ตรงกัน (อาจมีความเสี่ยงด้านความปลอดภัย CSRF) กรุณาลองเข้าสู่ระบบใหม่อีกครั้ง',
+    };
+  }
+
+  if (lineLoginStatus !== 'success') {
+    appendSecurityLog(
+      state,
+      'LINE_LOGIN_CANCELLED',
+      lineId || 'line_user',
+      `LINE Login ไม่สำเร็จ: ${error || 'ผู้ใช้ยกเลิกหรือไม่ได้รับอนุญาต'}`
+    );
+    saveState(state);
+    return {
+      ok: false,
+      code: 'LINE_LOGIN_ERROR',
+      error: error ? `ไม่สามารถเข้าสู่ระบบด้วย LINE ได้ (${error})` : 'ยกเลิกการเข้าสู่ระบบด้วย LINE',
+    };
+  }
+
+  const cleanLineId = String(lineId || userId || '').trim();
+  const cleanName = String(displayName || 'ผู้ใช้ LINE').trim();
+  const allowedFrontRoles = ['farmer', 'buyer', 'crew_leader', 'transport_provider'];
+  const safeRole = allowedFrontRoles.includes(role) ? role : 'buyer';
+
+  let user = state.users.find(
+    (u) =>
+      (userId && u.id === userId) ||
+      (cleanLineId && u.lineId && String(u.lineId) === cleanLineId)
+  );
+
+  if (!user) {
+    const newId = userId || uid('usr_line');
+    user = {
+      id: newId,
+      username: `line_${cleanLineId.slice(0, 12) || Date.now().toString(36)}`,
+      email: `${cleanLineId.slice(0, 16) || newId}@line.shrimpmarket.local`,
+      passwordHash: hashPassword(generateLineOAuthState(), `line_${newId}`),
+      role: safeRole,
+      tier: safeRole === 'buyer' ? 'free' : undefined,
+      name: cleanName,
+      contactName: cleanName,
+      phone: '',
+      lineId: cleanLineId || newId,
+      provinceId: 'chachoengsao',
+      verified: false,
+      rfqUsedThisMonth: 0,
+      hasUsedProPromo: false,
+      proRequestPending: false,
+      failedAttempts: 0,
+      lockedUntil: null,
+      authProvider: 'line',
+      is_sample: false,
+    };
+    state.users.push(user);
+  } else if (cleanName && user.name !== cleanName && user.authProvider === 'line') {
+    user.name = cleanName;
+    user.contactName = cleanName;
+  }
+
+  appendSecurityLog(
+    state,
+    'LINE_LOGIN_SUCCESS',
+    user.lineId || user.name,
+    `เข้าสู่ระบบด้วย LINE สำเร็จ (${user.role})`
+  );
+  saveState(state);
+
+  const token = encodeToken({ userId: user.id, role: user.role, issuedAt: Date.now() });
+  writeSessionToken(token);
+  return { ok: true, user: sanitizeUser(user) };
+}
