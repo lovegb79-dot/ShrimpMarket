@@ -34,6 +34,7 @@ import {
 } from '../core/workflow.js';
 import { getSupabaseClient } from './supabaseClient.js';
 import { DEFAULT_LIVE_WHITELEG_PRICES } from '../data/mocPrices.js';
+import { THAILAND_PROVINCES } from '../data/thailandProvinces.js';
 
 let realtimeChannel = null;
 let syncStatus = 'local_fallback'; // 'connected' | 'connecting' | 'local_fallback'
@@ -381,6 +382,58 @@ function mapCrewBookingFromDb(b) {
 
 /* ==================== SUPABASE SYNC & REAL-TIME SUBSCRIPTION ==================== */
 
+/**
+ * ดึงรายชื่อจังหวัดทั้งหมดจากตาราง `public.provinces` ใน Supabase โดยตรง (เรียงตาม name_th ก-ฮ)
+ * ใช้ province.id (UUID) เป็น value และ province.name_th เป็นข้อความแสดงผล
+ */
+export async function fetchProvincesFromSupabase() {
+  const client = getSupabaseClient();
+  if (!client) return { ok: false, provinces: [] };
+  try {
+    const { data, error } = await client
+      .from('provinces')
+      .select('*')
+      .order('name_th', { ascending: true });
+
+    if (error || !Array.isArray(data) || data.length === 0) {
+      return { ok: false, provinces: [], error: error?.message || 'empty_provinces' };
+    }
+
+    const localByName = new Map(THAILAND_PROVINCES.map((p) => [p.nameTh, p]));
+    const pilotNames = new Set(['ฉะเชิงเทรา', 'ชลบุรี', 'ระยอง']);
+
+    const mapped = data
+      .filter((row) => row && row.id && (row.name_th || row.nameTh))
+      .map((row) => {
+        const nameTh = String(row.name_th || row.nameTh).trim();
+        const ref = localByName.get(nameTh);
+        return {
+          id: String(row.id), // UUID จริงจากตาราง public.provinces
+          uuid: String(row.id),
+          code: row.code || ref?.id || String(row.id),
+          nameTh,
+          name_th: nameTh,
+          region: row.region || ref?.region || 'กลาง',
+          isPilot: pilotNames.has(nameTh),
+          lat: Number.isFinite(Number(row.lat)) ? Number(row.lat) : (ref?.lat ?? 13.7563),
+          lng: Number.isFinite(Number(row.lng)) ? Number(row.lng) : (ref?.lng ?? 100.5018),
+          fromSupabase: true,
+        };
+      })
+      .sort((a, b) => a.name_th.localeCompare(b.name_th, 'th'));
+
+    if (mapped.length > 0) {
+      const state = getState();
+      state.provinces = mapped;
+      saveState(state);
+    }
+
+    return { ok: true, provinces: mapped };
+  } catch (err) {
+    return { ok: false, provinces: [], error: String(err?.message || err) };
+  }
+}
+
 export async function syncFromSupabase() {
   const client = getSupabaseClient();
   if (!client) {
@@ -388,7 +441,8 @@ export async function syncFromSupabase() {
     return { ok: false, mode: 'local_fallback' };
   }
   try {
-    const [productsRes, dealsRes, bookingsRes] = await Promise.all([
+    const [provincesRes, productsRes, dealsRes, bookingsRes] = await Promise.all([
+      fetchProvincesFromSupabase(),
       client
         .from('products')
         .select('*, farms(farm_name, owner_id, province_id, district, province, monthly_capacity_kg, completed_deals_count, rating_avg, cold_chain_type, verification_status), shrimp_types(code, name_th), shrimp_sizes(label), product_images(storage_path, sort_order), harvest_plans(notes, actual_qty_kg)')
@@ -403,13 +457,13 @@ export async function syncFromSupabase() {
         .order('created_at', { ascending: false }),
     ]);
 
-    if (productsRes.error && dealsRes.error) {
+    if (productsRes.error && dealsRes.error && !provincesRes.ok) {
       syncStatus = 'local_fallback';
       return { ok: false, mode: 'local_fallback', error: productsRes.error.message };
     }
 
     const state = getState();
-    let updated = false;
+    let updated = Boolean(provincesRes.ok);
 
     // ผสานข้อมูลจริง (is_sample = false) จาก Supabase เข้ากับแคตตาล็อกตัวอย่าง เพื่อไม่ให้ลบสินค้าตัวอย่าง 14 รายการ
     if (!productsRes.error && Array.isArray(productsRes.data) && productsRes.data.length > 0) {

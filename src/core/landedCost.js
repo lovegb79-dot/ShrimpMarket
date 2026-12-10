@@ -151,8 +151,10 @@ export function calculateLandedCost(input, state) {
   const isFrozen = coldChainType === 'frozen';
 
   const findProv = (id) =>
-    provinces.find((p) => p.id === id) ||
-    THAILAND_PROVINCES.find((p) => p.id === id) ||
+    provinces.find(
+      (p) => p.id === id || p.uuid === id || p.code === id || p.name_th === id || p.nameTh === id
+    ) ||
+    THAILAND_PROVINCES.find((p) => p.id === id || p.nameTh === id) ||
     null;
   const originProv = findProv(input.originProvinceId) || provinces[0] || THAILAND_PROVINCES[0];
   const destProv = findProv(input.destinationProvinceId) || findProv('bangkok') || provinces[0] || THAILAND_PROVINCES[0];

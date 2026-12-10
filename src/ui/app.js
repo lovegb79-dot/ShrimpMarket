@@ -58,6 +58,7 @@ import {
   syncLiveMocPricesFromSource,
   saveLineOnboardingToSupabase,
   lookupLineUserInSupabaseClient,
+  fetchProvincesFromSupabase,
 } from '../services/db.js';
 import { DEFAULT_LIVE_WHITELEG_PRICES } from '../data/mocPrices.js';
 import { icon } from './icons.js';
@@ -1903,6 +1904,7 @@ async function handleLineLoginCallbackIfPresent() {
       }
     }
 
+    await fetchProvincesFromSupabase();
     uiState.pendingLineProfile = res.lineProfile;
     renderApp();
     openLineOnboardingModal(res.lineProfile);

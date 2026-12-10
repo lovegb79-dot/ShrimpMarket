@@ -212,7 +212,12 @@ export function getState() {
       saveState(hydrated);
       return clone(hydrated);
     }
-    if (!Array.isArray(parsed.provinces) || parsed.provinces.length < 77 || parsed.provinces[2]?.id !== 'rayong') {
+    const hasLiveSupabaseProvinces =
+      Array.isArray(parsed.provinces) && parsed.provinces.some((p) => p && p.fromSupabase);
+    if (
+      !hasLiveSupabaseProvinces &&
+      (!Array.isArray(parsed.provinces) || parsed.provinces.length < 77 || parsed.provinces[2]?.id !== 'rayong')
+    ) {
       parsed.provinces = getOrderedProvinces(parsed.provinces);
       saveState(parsed);
     }

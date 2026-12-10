@@ -27,8 +27,10 @@ export function getSpecies(speciesId) {
 }
 
 export function getProvinceName(state, provinceId) {
-  const p = state.provinces.find((x) => x.id === provinceId);
-  return p ? p.nameTh : provinceId;
+  const p = (state?.provinces || []).find(
+    (x) => x.id === provinceId || x.uuid === provinceId || x.code === provinceId || x.name_th === provinceId || x.nameTh === provinceId
+  );
+  return p ? (p.name_th || p.nameTh) : provinceId;
 }
 
 export function getReferencePriceForLot(state, lot) {

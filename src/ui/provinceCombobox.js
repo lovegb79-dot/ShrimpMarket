@@ -19,9 +19,37 @@ function escapeAttr(str) {
     .replace(/>/g, '&gt;');
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeProvinceList(provinces = []) {
+  const hasSupabaseUuidList =
+    Array.isArray(provinces) &&
+    provinces.length > 0 &&
+    provinces.some((p) => p && (p.fromSupabase || UUID_RE.test(String(p.id || ''))));
+
+  if (hasSupabaseUuidList) {
+    return [...provinces]
+      .filter((p) => p && p.id && (p.name_th || p.nameTh))
+      .map((p) => ({
+        ...p,
+        id: String(p.id),
+        nameTh: String(p.name_th || p.nameTh),
+        name_th: String(p.name_th || p.nameTh),
+        region: p.region || '',
+      }))
+      .sort((a, b) => a.name_th.localeCompare(b.name_th, 'th'));
+  }
+
+  return getOrderedProvinces(provinces).map((p) => ({
+    ...p,
+    name_th: p.name_th || p.nameTh,
+  }));
+}
+
 /**
  * เรนเดอร์คอมโพเนนต์ Searchable Province Dropdown (Combobox)
- * คง <input type="hidden" id="${id}" value="..." /> ไว้เพื่อให้ฟอร์มและ listener เดิมอ่านค่าได้ทันที
+ * - ใช้รายชื่อจังหวัดจากตาราง public.provinces ใน Supabase โดยตรง (province.id UUID เป็น value, province.name_th เป็นข้อความแสดงผล เรียง ก-ฮ)
+ * - คง <input type="hidden" id="${id}" value="..." /> ไว้เพื่อให้ฟอร์มและ listener เดิมอ่านค่าได้ทันที
  */
 export function renderProvinceCombobox({
   id,
@@ -33,19 +61,35 @@ export function renderProvinceCombobox({
   showRegion = false,
   extraClass = '',
 } = {}) {
-  const ordered = getOrderedProvinces(provinces);
-  const defaultVal = includeAll ? 'all' : DEFAULT_PROVINCE_ID;
-  const resolvedVal = selectedId || defaultVal;
+  const ordered = normalizeProvinceList(provinces);
+  const isSupabaseBacked = ordered.some((p) => p.fromSupabase || UUID_RE.test(String(p.id || '')));
 
-  const selectedProv = ordered.find((p) => p.id === resolvedVal) || null;
-  const isAllSelected = includeAll && resolvedVal === 'all';
+  const matchSelected = (val) => {
+    if (!val) return null;
+    return (
+      ordered.find(
+        (p) => p.id === val || p.uuid === val || p.code === val || p.name_th === val || p.nameTh === val
+      ) || null
+    );
+  };
+
+  const defaultProv =
+    matchSelected(DEFAULT_PROVINCE_ID) ||
+    matchSelected('ฉะเชิงเทรา') ||
+    ordered[0] ||
+    null;
+
+  const isAllSelected = includeAll && (!selectedId || selectedId === 'all');
+  const selectedProv = isAllSelected ? null : matchSelected(selectedId) || defaultProv;
+  const resolvedVal = isAllSelected ? 'all' : selectedProv?.id || DEFAULT_PROVINCE_ID;
+
   const displayLabel = isAllSelected
     ? allLabel
     : selectedProv
-    ? showRegion
-      ? `${selectedProv.nameTh} (${selectedProv.region})`
-      : selectedProv.nameTh
-    : ordered[0]?.nameTh || 'ฉะเชิงเทรา';
+    ? showRegion && selectedProv.region
+      ? `${selectedProv.name_th} (${selectedProv.region})`
+      : selectedProv.name_th
+    : 'ฉะเชิงเทรา';
   const isPilotSelected = Boolean(!isAllSelected && selectedProv?.isPilot);
 
   const allOptionHtml = includeAll
@@ -130,10 +174,15 @@ export function renderProvinceCombobox({
         </div>
         <div class="prov-combobox__list" data-prov-list="1" role="listbox">
           ${allOptionHtml}
-          <div class="prov-combobox__group-label" data-prov-group="pilot">จังหวัดนำร่อง (3 จังหวัด)</div>
-          ${pilotOptions.map(renderOpt).join('')}
-          <div class="prov-combobox__group-label" data-prov-group="others">จังหวัดทั้งหมด (ก–ฮ)</div>
-          ${otherOptions.map(renderOpt).join('')}
+          ${
+            isSupabaseBacked
+              ? `<div class="prov-combobox__group-label" data-prov-group="others">จังหวัดทั้งหมด (${ordered.length} จังหวัด • ก–ฮ)</div>
+                 ${ordered.map(renderOpt).join('')}`
+              : `<div class="prov-combobox__group-label" data-prov-group="pilot">จังหวัดนำร่อง (3 จังหวัด)</div>
+                 ${pilotOptions.map(renderOpt).join('')}
+                 <div class="prov-combobox__group-label" data-prov-group="others">จังหวัดทั้งหมด (ก–ฮ)</div>
+                 ${otherOptions.map(renderOpt).join('')}`
+          }
           <div class="prov-combobox__empty" data-prov-empty="1" hidden>ไม่พบจังหวัดที่ค้นหา</div>
         </div>
       </div>
