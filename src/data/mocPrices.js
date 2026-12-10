@@ -80,16 +80,19 @@ function formatPeriodDisplayLabel(period, rawLabel) {
 }
 
 function attachChangePct(points) {
-  return points.map((pt, idx) => {
-    const prev = idx > 0 ? points[idx - 1] : null;
+  let lastValidW = null;
+  let lastValidR = null;
+  return points.map((pt) => {
     const wholesaleChangePct =
-      prev && Number.isFinite(prev.wholesale) && prev.wholesale > 0 && Number.isFinite(pt.wholesale)
-        ? Number((((pt.wholesale - prev.wholesale) / prev.wholesale) * 100).toFixed(1))
+      Number.isFinite(lastValidW) && lastValidW > 0 && Number.isFinite(pt.wholesale)
+        ? Number((((pt.wholesale - lastValidW) / lastValidW) * 100).toFixed(1))
         : null;
     const retailChangePct =
-      prev && Number.isFinite(prev.retail) && prev.retail > 0 && Number.isFinite(pt.retail)
-        ? Number((((pt.retail - prev.retail) / prev.retail) * 100).toFixed(1))
+      Number.isFinite(lastValidR) && lastValidR > 0 && Number.isFinite(pt.retail)
+        ? Number((((pt.retail - lastValidR) / lastValidR) * 100).toFixed(1))
         : null;
+    if (Number.isFinite(pt.wholesale)) lastValidW = pt.wholesale;
+    if (Number.isFinite(pt.retail)) lastValidR = pt.retail;
     return {
       ...pt,
       wholesaleChangePct,

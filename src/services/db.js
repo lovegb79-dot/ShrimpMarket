@@ -1046,14 +1046,18 @@ const MOC_TARGET_SIZES = [40, 50, 60, 70, 80];
 
 function normalizeMocPriceRows(rawRows) {
   if (!Array.isArray(rawRows) || !rawRows.length) return [];
-  const latestDate = rawRows[0].price_date || DEFAULT_LIVE_WHITELEG_PRICES.priceDate;
-  const sameDay = rawRows.filter((r) => !r.price_date || r.price_date === latestDate);
+  // หา price_date ล่าสุด (รองรับทั้งข้อมูลที่เรียง ascending และ descending)
+  const latestDate = rawRows.reduce((maxDate, r) => {
+    const d = String(r?.price_date || '').slice(0, 10);
+    return d && d > maxDate ? d : maxDate;
+  }, '') || DEFAULT_LIVE_WHITELEG_PRICES.priceDate;
+  const sameDay = rawRows.filter((r) => !r.price_date || String(r.price_date).slice(0, 10) === latestDate);
   const bySize = new Map();
   for (const r of sameDay) {
     const sz = Number(r.size_pcs_per_kg);
     if (!MOC_TARGET_SIZES.includes(sz)) continue;
     bySize.set(sz, {
-      price_date: r.price_date || latestDate,
+      price_date: String(r.price_date || latestDate).slice(0, 10),
       species_id: 'whiteleg',
       species_name: r.species_name || 'กุ้งขาวแวนนาไม',
       size_pcs_per_kg: sz,
@@ -1118,14 +1122,31 @@ export async function fetchLiveMocPricesFromSupabase() {
     };
   }
   try {
-    const { data, error } = await client
+    // ดึงข้อมูลย้อนหลัง 30 วันล่าสุดจาก public.moc_shrimp_prices เรียงตามวันที่ (ascending)
+    const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    let { data, error } = await client
       .from('moc_shrimp_prices')
       .select('*')
       .eq('species_id', 'whiteleg')
       .in('size_pcs_per_kg', MOC_TARGET_SIZES)
-      .order('price_date', { ascending: false })
+      .gte('price_date', thirtyDaysAgoIso)
+      .order('price_date', { ascending: true })
       .order('size_pcs_per_kg', { ascending: true })
-      .limit(400);
+      .limit(500);
+
+    // Fallback: หากช่วง 30 วันล่าสุดยังไม่มีข้อมูล ให้ดึงรายการทั้งหมดเรียงตามวันที่ (ascending)
+    if (!error && (!Array.isArray(data) || data.length === 0)) {
+      const allRes = await client
+        .from('moc_shrimp_prices')
+        .select('*')
+        .eq('species_id', 'whiteleg')
+        .in('size_pcs_per_kg', MOC_TARGET_SIZES)
+        .order('price_date', { ascending: true })
+        .order('size_pcs_per_kg', { ascending: true })
+        .limit(500);
+      data = allRes.data;
+      error = allRes.error;
+    }
 
     if (error || !Array.isArray(data) || !data.length) {
       return {

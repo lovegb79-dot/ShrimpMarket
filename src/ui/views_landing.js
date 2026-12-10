@@ -200,11 +200,20 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
         .filter(Boolean);
       if (!coords.length) return '';
 
-      const linePath = buildSmoothCurvePath(coords, 0.4);
+      // เชื่อมต่อเส้นข้ามจุดที่ไม่มีข้อมูล (connectNulls / spanGaps = true)
+      const isSinglePoint = coords.length === 1;
+      const linePath = coords.length > 1 ? buildSmoothCurvePath(coords, 0.4) : '';
       const areaPath =
         coords.length > 1
           ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z`
           : '';
+      // กรณีมีข้อมูลเพียง 1 วัน: วาดเส้นอ้างอิงแนวนอนพร้อมป้ายราคาข้างจุดให้เห็นชัดเจน
+      const singleRefLine = isSinglePoint
+        ? `
+          <line x1="${padL}" y1="${coords[0].y.toFixed(1)}" x2="${svgW - padR}" y2="${coords[0].y.toFixed(1)}" stroke="${s.color}" stroke-width="1.8" stroke-dasharray="6 4" stroke-opacity="0.72" />
+          <text x="${(coords[0].x + 12).toFixed(1)}" y="${(coords[0].y - 8).toFixed(1)}" font-size="11" font-weight="700" fill="${s.color}">${s.sizeLabel}: ${coords[0].val.toLocaleString()} บ.</text>
+        `
+        : '';
 
       const dots = coords
         .map((c) => {
@@ -225,14 +234,15 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
               role="button"
               aria-label="${c.dateLabel} ${s.sizeLabel} ค้าส่ง ${c.wholesale} ค้าปลีก ${c.retail} บาท">
               <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="12" fill="transparent" />
-              <circle class="moc-chart-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="${s.color}" stroke="#FFFFFF" stroke-width="2" />
+              <circle class="moc-chart-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${isSinglePoint ? 6 : 4}" fill="${s.color}" stroke="#FFFFFF" stroke-width="2" />
             </g>`;
         })
         .join('');
 
       return `
         ${areaPath ? `<path d="${areaPath}" fill="url(#mocAreaGrad_${sIdx})" />` : ''}
-        <path d="${linePath}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${linePath ? `<path d="${linePath}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" data-connect-nulls="true" />` : ''}
+        ${singleRefLine}
         ${dots}
       `;
     })
@@ -378,6 +388,14 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
           </svg>
           <div id="mocChartTooltip" class="moc-chart-tooltip" hidden></div>
         </div>
+        ${
+          labels.length <= 1
+            ? `<div id="mocSingleDayNotice" class="alert alert--info" style="margin:10px 0 14px; font-size:0.82rem; display:flex; align-items:center; gap:8px;">
+                ${icon('clock', 15)}
+                <span>ขณะนี้ตาราง <strong>moc_shrimp_prices</strong> มีข้อมูลราคาล่าสุดเพียง 1 วัน (วันที่ ${priceDateThai}) จึงแสดงจุดราคาพร้อมเส้นอ้างอิงแนวนอน ระบบจะสะสมข้อมูลรายวันอัตโนมัติและเชื่อมเส้นแนวโน้มต่อเนื่องทันทีเมื่อมีข้อมูลตั้งแต่ 2 วันขึ้นไป</span>
+              </div>`
+            : ''
+        }
 
         <div class="table-wrap">
           <table class="data-table">
