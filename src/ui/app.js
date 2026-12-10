@@ -1337,7 +1337,18 @@ function bindEvents() {
         }
         (async () => {
           // รอให้บันทึกทั้งตาราง public.users (พร้อม province_id เป็น UUID) และ public.user_roles เสร็จสิ้นก่อนเปลี่ยนหน้า
-          await persistUserAndRoleToSupabase(res.user);
+          const dbRes = await persistUserAndRoleToSupabase(res.user);
+          if (!dbRes.ok && !dbRes.skipped) {
+            console.error('[registerForm] Supabase save failed:', dbRes);
+            if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+              window.alert(`แจ้งเตือนการบันทึกข้อมูล (${dbRes.stage || 'database'}): ${dbRes.error}`);
+            }
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'สมัครสมาชิกและเข้าสู่ระบบทันที';
+            }
+            return;
+          }
           closeModal();
           uiState.activeTab = null;
           showToast(`สมัครสมาชิกและเข้าสู่ระบบสำเร็จ: ${res.user.name}`, 'success');
@@ -1376,9 +1387,20 @@ function bindEvents() {
         }
         (async () => {
           // await รอผลลัพธ์การบันทึกทั้ง public.users และ public.user_roles ให้เสร็จสิ้นก่อนเปลี่ยนหน้า
-          const dbSync = await saveLineOnboardingToSupabase({ ...payload, userId: res.user.id });
+          let dbSync = await saveLineOnboardingToSupabase({ ...payload, userId: res.user.id });
           if (!dbSync.ok) {
-            await persistUserAndRoleToSupabase(res.user);
+            dbSync = await persistUserAndRoleToSupabase(res.user);
+          }
+          if (!dbSync.ok && !dbSync.skipped) {
+            console.error('[lineOnboardingForm] Supabase save failed:', dbSync);
+            if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+              window.alert(`ไม่สามารถบันทึกสิทธิ์ผู้ใช้งานลงฐานข้อมูลได้: ${dbSync.error || 'กรุณาลองใหม่อีกครั้ง'}`);
+            }
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'ยืนยันลงทะเบียนและเข้าสู่ระบบ';
+            }
+            return;
           }
           uiState.pendingLineProfile = null;
           closeModal();

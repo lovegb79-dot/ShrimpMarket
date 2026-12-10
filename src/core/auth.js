@@ -849,10 +849,44 @@ export function loginExistingLineUser({ userId, lineUserId, displayName, role, p
 }
 
 
+export const APP_ROLE_ENUM_MAP = Object.freeze({
+  farmer: 'farmer',
+  เกษตรกร: 'farmer',
+  'เกษตรกร / ฟาร์มกุ้ง': 'farmer',
+  buyer: 'buyer',
+  ผู้ซื้อ: 'buyer',
+  crew_leader: 'crew_leader',
+  ทีมจับกุ้ง: 'crew_leader',
+  'หัวหน้าทีมคนงาน': 'crew_leader',
+  worker: 'crew_leader',
+  crew: 'crew_leader',
+  transport_provider: 'transport_provider',
+  รถห้องเย็น: 'transport_provider',
+  ขนส่ง: 'transport_provider',
+  'รถห้องเย็น / ขนส่ง': 'transport_provider',
+  transport: 'transport_provider',
+  admin: 'admin',
+  ผู้ดูแลระบบ: 'admin',
+  super_admin: 'super_admin',
+});
+
+export const VALID_APP_ROLES = Object.freeze(['farmer', 'buyer', 'crew_leader', 'transport_provider', 'admin']);
+
+/**
+ * แปลงค่าบทบาท (Role) ให้ตรงกับ enum public.app_role ใน Supabase ทุกตัวอักษร
+ * คืนค่า null หากไม่ตรงกับรายการที่อนุญาต เพื่อป้องกัน insert ตาราง user_roles ล้มเหลว
+ */
+export function mapToAppRoleEnum(rawRole) {
+  const clean = String(rawRole || '').trim();
+  if (!clean) return null;
+  const mapped = APP_ROLE_ENUM_MAP[clean] || APP_ROLE_ENUM_MAP[clean.toLowerCase()] || null;
+  return VALID_APP_ROLES.includes(mapped) ? mapped : null;
+}
+
 /**
  * บันทึกข้อมูลผู้ใช้ใหม่ลงตาราง `public.users` (พร้อมตรวจสอบ province_id เป็น UUID ที่ถูกต้อง)
  * จากนั้นใช้ `user.id` ที่ได้มา `INSERT` ข้อมูล `{ user_id, role }` ลงตาราง `public.user_roles` ทันที
- * และ `await` รอผลลัพธ์การบันทึกทั้งสองตารางเสร็จสิ้นก่อนส่งกลับ
+ * และอัปเดต state / sessionStorage ให้ตรงกันก่อนเปลี่ยนหน้า พร้อม try-catch และ console.error ครบถ้วน
  */
 export async function persistUserAndRoleToSupabase(user) {
   const client = getSupabaseClient();
@@ -860,72 +894,154 @@ export async function persistUserAndRoleToSupabase(user) {
     return { ok: false, skipped: true, reason: 'supabase_unavailable' };
   }
 
+  const mappedRole = mapToAppRoleEnum(user.role);
+  if (!mappedRole) {
+    const errMsg = `บทบาท "${user.role}" ไม่ตรงกับ enum app_role ที่รองรับ (farmer, buyer, crew_leader, transport_provider, admin)`;
+    console.error('[persistUserAndRoleToSupabase] Invalid role:', errMsg);
+    return { ok: false, stage: 'validation', error: errMsg };
+  }
+
   const provinceUuid = resolveProvinceUuid(user.provinceId);
   const candidateUserId = UUID_REGEX.test(String(user.id || '')) ? user.id : generateValidUuid();
   const nowIso = new Date().toISOString();
+  const cleanLineId = user.lineId ? String(user.lineId).trim() : null;
 
-  // 1. บันทึกลงตาราง public.users โดยส่ง province_id เป็น UUID ที่ถูกต้องเสมอ
-  const { data: savedUser, error: userErr } = await client
-    .from('users')
-    .upsert(
-      [
-        {
-          id: candidateUserId,
-          display_name: user.name || user.contactName || 'ShrimpMarket User',
-          email: user.email || null,
-          phone: user.phone || null,
-          line_id: user.lineId || null,
-          province_id: provinceUuid,
-          is_active: true,
-          pdpa_consent_at: nowIso,
-          is_sample: false,
-          updated_at: nowIso,
-        },
-      ],
-      { onConflict: 'id' }
-    )
-    .select('id, display_name, province_id, line_id')
-    .single();
+  try {
+    // ขั้นที่ 1: บันทึกลงตาราง public.users (พร้อม province_id เป็น UUID) ให้ได้ user.id (UUID) กลับมาแน่นอน
+    let savedUser = null;
+    let userErr = null;
 
-  if (userErr || !savedUser?.id) {
-    return {
-      ok: false,
-      stage: 'users',
-      error: userErr?.message || 'ไม่สามารถบันทึกข้อมูลลงตาราง public.users ได้',
-    };
-  }
+    if (cleanLineId) {
+      const linePayload = {
+        display_name: user.name || user.contactName || 'ShrimpMarket User',
+        email: user.email || null,
+        phone: user.phone || null,
+        line_id: cleanLineId,
+        province_id: provinceUuid,
+        is_active: true,
+        pdpa_consent_at: nowIso,
+        is_sample: false,
+        updated_at: nowIso,
+      };
+      // พยายาม upsert โดยใช้ onConflict: 'line_user_id' หากตารางมีคอลัมน์นี้ และ fallback เป็น onConflict: 'id'
+      const tryLineUpsert = await client
+        .from('users')
+        .upsert([{ ...linePayload, line_user_id: cleanLineId }], { onConflict: 'line_user_id' })
+        .select('id, display_name, province_id, line_id')
+        .single();
 
-  // 2. ใช้ savedUser.id ที่ได้มา INSERT ข้อมูล role (app_role) คู่กับ user_id ลงในตาราง public.user_roles ทันที
-  // ตรวจสอบก่อนเพื่อป้องกันการ insert ซ้ำหาก user_id และ role นั้นมีอยู่แล้ว
-  const { data: existingRoles } = await client
-    .from('user_roles')
-    .select('id, role')
-    .eq('user_id', savedUser.id)
-    .limit(5);
+      if (!tryLineUpsert.error && tryLineUpsert.data?.id) {
+        savedUser = tryLineUpsert.data;
+      } else {
+        // Fallback กรณีตารางใช้คอลัมน์ line_id + primary key id
+        const existingLookup = await client
+          .from('users')
+          .select('id')
+          .eq('line_id', cleanLineId)
+          .limit(1);
+        const targetId =
+          Array.isArray(existingLookup.data) && existingLookup.data[0]?.id
+            ? existingLookup.data[0].id
+            : candidateUserId;
 
-  const alreadyHasRole =
-    Array.isArray(existingRoles) &&
-    existingRoles.some((r) => r.role === user.role || Boolean(r.role));
+        const fallbackRes = await client
+          .from('users')
+          .upsert([{ id: targetId, ...linePayload }], { onConflict: 'id' })
+          .select('id, display_name, province_id, line_id')
+          .single();
+        savedUser = fallbackRes.data;
+        userErr = fallbackRes.error;
+      }
+    } else {
+      const normalRes = await client
+        .from('users')
+        .upsert(
+          [
+            {
+              id: candidateUserId,
+              display_name: user.name || user.contactName || 'ShrimpMarket User',
+              email: user.email || null,
+              phone: user.phone || null,
+              line_id: null,
+              province_id: provinceUuid,
+              is_active: true,
+              pdpa_consent_at: nowIso,
+              is_sample: false,
+              updated_at: nowIso,
+            },
+          ],
+          { onConflict: 'id' }
+        )
+        .select('id, display_name, province_id, line_id')
+        .single();
+      savedUser = normalRes.data;
+      userErr = normalRes.error;
+    }
 
-  if (!alreadyHasRole) {
-    const { error: roleErr } = await client
-      .from('user_roles')
-      .insert([{ user_id: savedUser.id, role: user.role }]);
-
-    if (roleErr) {
+    if (userErr || !savedUser?.id) {
+      console.error('[persistUserAndRoleToSupabase] public.users error:', userErr);
       return {
         ok: false,
-        stage: 'user_roles',
-        userId: savedUser.id,
-        error: roleErr.message || 'ไม่สามารถบันทึกบทบาทลงตาราง public.user_roles ได้',
+        stage: 'users',
+        error: userErr?.message || 'ไม่สามารถบันทึกข้อมูลลงตาราง public.users ได้',
       };
     }
-  }
 
-  return {
-    ok: true,
-    userId: savedUser.id,
-    provinceId: savedUser.province_id,
-    role: user.role,
-  };
+    // ขั้นที่ 2: เช็กใน public.user_roles ว่ามี (user_id, role) นี้หรือยัง ถ้ายังไม่มีให้ insert ทันที
+    const { data: existingRoles, error: roleCheckErr } = await client
+      .from('user_roles')
+      .select('id, role')
+      .eq('user_id', savedUser.id)
+      .eq('role', mappedRole)
+      .limit(1);
+
+    if (roleCheckErr) {
+      console.error('[persistUserAndRoleToSupabase] user_roles lookup error:', roleCheckErr);
+    }
+
+    const alreadyHasRole = Array.isArray(existingRoles) && existingRoles.length > 0;
+    if (!alreadyHasRole) {
+      const { error: roleErr } = await client
+        .from('user_roles')
+        .insert({ user_id: savedUser.id, role: mappedRole });
+
+      if (roleErr) {
+        console.error('[persistUserAndRoleToSupabase] public.user_roles insert error:', roleErr);
+        return {
+          ok: false,
+          stage: 'user_roles',
+          userId: savedUser.id,
+          error: roleErr.message || 'ไม่สามารถบันทึกสิทธิ์ผู้ใช้งานลงตาราง public.user_roles ได้',
+        };
+      }
+    }
+
+    // ขั้นที่ 4: ซิงก์ user.id (UUID จริงจาก Supabase) และ role ล่าสุดลง localStorage state + sessionStorage
+    const state = getState();
+    const localUser = state.users.find(
+      (u) => u.id === user.id || (cleanLineId && u.lineId === cleanLineId)
+    );
+    if (localUser) {
+      localUser.id = savedUser.id;
+      localUser.role = mappedRole;
+      localUser.roleLocked = true;
+      localUser.provinceId = provinceUuid;
+      saveState(state);
+      writeSessionToken(encodeToken({ userId: savedUser.id, role: mappedRole, issuedAt: Date.now() }));
+    }
+
+    return {
+      ok: true,
+      userId: savedUser.id,
+      provinceId: savedUser.province_id || provinceUuid,
+      role: mappedRole,
+    };
+  } catch (err) {
+    console.error('[persistUserAndRoleToSupabase] Unexpected error:', err);
+    return {
+      ok: false,
+      stage: 'exception',
+      error: String(err?.message || err || 'เกิดข้อผิดพลาดระหว่างบันทึกข้อมูลลง Supabase'),
+    };
+  }
 }
