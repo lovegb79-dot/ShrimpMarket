@@ -402,10 +402,10 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
             <thead>
               <tr>
                 <th>ชนิดกุ้ง / ขนาดไซซ์</th>
-                <th>ราคากลางค้าส่งล่าสุด</th>
-                <th>ราคากลางค้าปลีกล่าสุด</th>
-                <th>ช่วงราคาค้าส่งย้อนหลัง</th>
-                <th>ช่วงราคาค้าปลีกย้อนหลัง</th>
+                <th>ราคากลางค้าส่งล่าสุด (${priceDateThai})</th>
+                <th>ราคากลางค้าปลีกล่าสุด (${priceDateThai})</th>
+                <th>ช่วงราคาค้าส่งย้อนหลัง (Min – Max)</th>
+                <th>ช่วงราคาค้าปลีกย้อนหลัง (Min – Max)</th>
               </tr>
             </thead>
             <tbody>${tableRowsHtml}</tbody>

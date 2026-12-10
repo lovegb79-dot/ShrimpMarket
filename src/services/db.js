@@ -1122,31 +1122,16 @@ export async function fetchLiveMocPricesFromSupabase() {
     };
   }
   try {
-    // ดึงข้อมูลย้อนหลัง 30 วันล่าสุดจาก public.moc_shrimp_prices เรียงตามวันที่ (ascending)
-    const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-    let { data, error } = await client
+    // ดึงข้อมูลย้อนหลังทั้งหมดตั้งแต่ปี 2024–2026 จาก public.moc_shrimp_prices เรียงตามวันที่ (ascending)
+    const { data, error } = await client
       .from('moc_shrimp_prices')
       .select('*')
       .eq('species_id', 'whiteleg')
       .in('size_pcs_per_kg', MOC_TARGET_SIZES)
-      .gte('price_date', thirtyDaysAgoIso)
+      .gte('price_date', '2024-01-01')
       .order('price_date', { ascending: true })
       .order('size_pcs_per_kg', { ascending: true })
-      .limit(500);
-
-    // Fallback: หากช่วง 30 วันล่าสุดยังไม่มีข้อมูล ให้ดึงรายการทั้งหมดเรียงตามวันที่ (ascending)
-    if (!error && (!Array.isArray(data) || data.length === 0)) {
-      const allRes = await client
-        .from('moc_shrimp_prices')
-        .select('*')
-        .eq('species_id', 'whiteleg')
-        .in('size_pcs_per_kg', MOC_TARGET_SIZES)
-        .order('price_date', { ascending: true })
-        .order('size_pcs_per_kg', { ascending: true })
-        .limit(500);
-      data = allRes.data;
-      error = allRes.error;
-    }
+      .limit(2000);
 
     if (error || !Array.isArray(data) || !data.length) {
       return {
