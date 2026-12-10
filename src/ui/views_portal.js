@@ -21,6 +21,7 @@ import { calculateLandedCost } from '../core/landedCost.js';
 import { renderCalculatorView } from './views_calculator.js';
 import { renderMocPricesSection } from './views_landing.js';
 import { renderProvinceCombobox } from './provinceCombobox.js';
+import { formatBangkokDateTime } from '../core/datetime.js';
 
 export const ROLE_MENUS = {
   farmer: [
@@ -301,7 +302,7 @@ function renderFarmerTab(state, user, tab, uiContext = {}) {
                   </div>
                   <div class="text-sm text-muted" style="margin-top:3px;">${n.message}</div>
                 </div>
-                <span class="text-xs text-muted">${String(n.at || '').slice(0, 16).replace('T', ' ')}</span>
+                <span class="text-xs text-muted">${formatBangkokDateTime(n.at || n.created_at)}</span>
               </div>`
                 )
                 .join('')
@@ -967,7 +968,7 @@ function renderBuyerTab(state, user, tab, uiContext) {
                   </div>
                   <div class="text-sm text-muted">${n.message}</div>
                 </div>
-                <span class="text-xs text-muted">${String(n.at || '').slice(0, 16).replace('T', ' ')}</span>
+                <span class="text-xs text-muted">${formatBangkokDateTime(n.at || n.created_at)}</span>
               </div>`
             )
             .join('')}
@@ -1345,7 +1346,7 @@ function renderAdminTab(state, user, tab) {
             <tbody>
               ${(state.securityLogs || [])
                 .map(
-                  (l) => `<tr><td class="text-xs">${l.at.slice(0, 16).replace('T', ' ')}</td><td><span class="badge ${l.event.includes('LOCKED') || l.event.includes('FAILED') ? 'badge--danger' : 'badge--ocean'}">${l.event}</span></td><td>${l.actor}</td><td class="text-xs">${l.detail}</td></tr>`
+                  (l) => `<tr><td class="text-xs">${formatBangkokDateTime(l.at || l.created_at)}</td><td><span class="badge ${l.event.includes('LOCKED') || l.event.includes('FAILED') ? 'badge--danger' : 'badge--ocean'}">${l.event}</span></td><td>${l.actor}</td><td class="text-xs">${l.detail}</td></tr>`
                 )
                 .join('')}
             </tbody>
@@ -1358,7 +1359,7 @@ function renderAdminTab(state, user, tab) {
           <table class="data-table">
             <thead><tr><th>เวลา</th><th>การกระทำ</th><th>รายละเอียด</th></tr></thead>
             <tbody>
-              ${state.adminLogs.map((l) => `<tr><td class="text-xs">${l.at.slice(0, 16).replace('T', ' ')}</td><td><span class="badge badge--ocean">${l.action}</span></td><td class="text-xs">${l.detail}</td></tr>`).join('')}
+              ${state.adminLogs.map((l) => `<tr><td class="text-xs">${formatBangkokDateTime(l.at || l.created_at)}</td><td><span class="badge badge--ocean">${l.action}</span></td><td class="text-xs">${l.detail}</td></tr>`).join('')}
             </tbody>
           </table>
         </div>

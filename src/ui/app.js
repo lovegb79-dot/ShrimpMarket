@@ -9,6 +9,7 @@
 
 import { getState, saveState, buildCsv } from '../core/store.js';
 import { calculateLandedCost } from '../core/landedCost.js';
+import { formatBangkokDateTime } from '../core/datetime.js';
 import { compressImageFile } from '../core/imageCompressor.js';
 import { dispatchOrderConfirmationAlerts, dispatchColdChainTrackingNotify } from '../services/lineNotify.js';
 import {
@@ -1147,7 +1148,7 @@ function bindEvents() {
         openModal(
           `Audit Trail — ${deal.id}`,
           deal.auditTrail
-            .map((a) => `<div class="list-row"><div><span class="badge badge--ocean">${a.status}</span> <strong>${a.actor}</strong><div class="text-sm text-muted">${a.note}</div></div><span class="text-xs text-muted">${a.at.slice(0, 16).replace('T', ' ')}</span></div>`)
+            .map((a) => `<div class="list-row"><div><span class="badge badge--ocean">${a.status}</span> <strong>${a.actor}</strong><div class="text-sm text-muted">${a.note}</div></div><span class="text-xs text-muted">${formatBangkokDateTime(a.at || a.created_at)}</span></div>`)
             .join('')
         );
       }

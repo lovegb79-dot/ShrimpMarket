@@ -685,45 +685,10 @@ export function saveTransportQuote(providerUser, dealId, payload) {
 }
 
 /**
- * สมัครสมาชิกใหม่และบันทึกข้อมูลลงตาราง `users` และ `user_roles` ใน Supabase ทันที
+ * สมัครสมาชิกใหม่ (ฝั่ง local state — การบันทึก Supabase public.users + public.user_roles จะ await ผ่าน persistUserAndRoleToSupabase)
  */
 export function registerUser(payload) {
-  const res = registerAccount(payload);
-  if (res.ok && res.user) {
-    const client = getSupabaseClient();
-    if (client) {
-      const userUuid = ensureUuid(res.user.id, USER_LOCAL_TO_UUID);
-      const provUuid = LOCATION_CODE_TO_UUID[res.user.provinceId] || LOCATION_CODE_TO_UUID.chachoengsao;
-      client
-        .from('users')
-        .upsert([{
-          id: userUuid,
-          display_name: res.user.name,
-          email: res.user.email || null,
-          phone: res.user.phone || null,
-          line_id: res.user.lineId || null,
-          province_id: provUuid,
-          is_active: true,
-          pdpa_consent_at: new Date().toISOString(),
-          is_sample: false,
-        }])
-        .select('id')
-        .then(async ({ data: userRows, error: userErr }) => {
-          if (userErr) return;
-          const savedUserId = (Array.isArray(userRows) && userRows[0]?.id) || userUuid;
-          const { data: existingRoles } = await client
-            .from('user_roles')
-            .select('id')
-            .eq('user_id', savedUserId)
-            .limit(1);
-          if (!Array.isArray(existingRoles) || existingRoles.length === 0) {
-            await client.from('user_roles').insert([{ user_id: savedUserId, role: res.user.role }]);
-          }
-        })
-        .catch(() => {});
-    }
-  }
-  return res;
+  return registerAccount(payload);
 }
 
 /**

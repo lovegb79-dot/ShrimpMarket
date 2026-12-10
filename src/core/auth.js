@@ -28,13 +28,29 @@ export const PROVINCE_CODE_TO_UUID = Object.freeze({
   phuket: '10000000-0000-4000-8000-000000000009',
 });
 
+const PROVINCE_THAI_TO_CODE = Object.freeze({
+  ฉะเชิงเทรา: 'chachoengsao',
+  ชลบุรี: 'chonburi',
+  สมุทรสาคร: 'samut_sakhon',
+  กรุงเทพมหานคร: 'bangkok',
+  ระยอง: 'rayong',
+  นครปฐม: 'nakhon_pathom',
+  เชียงใหม่: 'chiang_mai',
+  ขอนแก่น: 'khon_kaen',
+  ภูเก็ต: 'phuket',
+});
+
 /**
- * แปลงรหัสจังหวัดให้เป็น UUID ที่ถูกต้องตามตาราง public.locations เสมอ
+ * แปลงรหัสจังหวัดหรือชื่อจังหวัดภาษาไทยให้เป็น UUID ที่ถูกต้องตามตาราง public.locations เสมอ
+ * (ห้ามคืนค่าชื่อภาษาไทย ค่าว่าง หรือ null)
  */
 export function resolveProvinceUuid(provinceId) {
   const clean = String(provinceId || '').trim();
   if (UUID_REGEX.test(clean)) return clean;
-  return PROVINCE_CODE_TO_UUID[clean] || PROVINCE_CODE_TO_UUID.chachoengsao;
+  if (PROVINCE_CODE_TO_UUID[clean]) return PROVINCE_CODE_TO_UUID[clean];
+  const mappedCode = PROVINCE_THAI_TO_CODE[clean];
+  if (mappedCode && PROVINCE_CODE_TO_UUID[mappedCode]) return PROVINCE_CODE_TO_UUID[mappedCode];
+  return PROVINCE_CODE_TO_UUID.chachoengsao;
 }
 
 function generateValidUuid() {
@@ -879,14 +895,19 @@ export async function persistUserAndRoleToSupabase(user) {
     };
   }
 
-  // 2. ใช้ savedUser.id ที่ได้มา INSERT ข้อมูล role คู่กับ user_id ลงในตาราง public.user_roles ทันที
+  // 2. ใช้ savedUser.id ที่ได้มา INSERT ข้อมูล role (app_role) คู่กับ user_id ลงในตาราง public.user_roles ทันที
+  // ตรวจสอบก่อนเพื่อป้องกันการ insert ซ้ำหาก user_id และ role นั้นมีอยู่แล้ว
   const { data: existingRoles } = await client
     .from('user_roles')
     .select('id, role')
     .eq('user_id', savedUser.id)
-    .limit(1);
+    .limit(5);
 
-  if (!Array.isArray(existingRoles) || existingRoles.length === 0) {
+  const alreadyHasRole =
+    Array.isArray(existingRoles) &&
+    existingRoles.some((r) => r.role === user.role || Boolean(r.role));
+
+  if (!alreadyHasRole) {
     const { error: roleErr } = await client
       .from('user_roles')
       .insert([{ user_id: savedUser.id, role: user.role }]);

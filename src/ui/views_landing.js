@@ -18,6 +18,7 @@ import { getSpecies, getProvinceName } from '../core/workflow.js';
 import { getLots } from '../services/db.js';
 import { SHRIMP_SPECIES } from '../data/seed.js';
 import { MOC_SOURCES, DEFAULT_LIVE_WHITELEG_PRICES, queryHistoricalPrices } from '../data/mocPrices.js';
+import { formatBangkokTime } from '../core/datetime.js';
 
 export const PILOT_PROVINCE_IDS = Object.freeze(['chachoengsao', 'chonburi', 'rayong']);
 
@@ -81,17 +82,7 @@ function formatThaiMocDate(isoDateStr) {
 }
 
 function formatThaiMocTime(isoTimestamp) {
-  if (!isoTimestamp) return '';
-  try {
-    const d = new Date(isoTimestamp);
-    if (Number.isNaN(d.getTime())) return '';
-    const bkk = new Date(d.getTime() + 7 * 60 * 60 * 1000);
-    const hh = String(bkk.getUTCHours()).padStart(2, '0');
-    const mm = String(bkk.getUTCMinutes()).padStart(2, '0');
-    return `${hh}:${mm} น.`;
-  } catch {
-    return '';
-  }
+  return formatBangkokTime(isoTimestamp);
 }
 
 /**
