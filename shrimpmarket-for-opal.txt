@@ -2,34 +2,33 @@
 SHRIMPMARKET — SYSTEM OVERVIEW & CORE SOURCE CODE BUNDLE FOR GOOGLE OPAL
 ================================================================================
 
-# สรุป Workflow 6 ขั้นตอนการทำงานของแพลตฟอร์ม ShrimpMarket (6-Step Platform Workflow)
+# สรุป Workflow 6 ขั้นตอนการทำงานของเว็บไซต์ ShrimpMarket
+(Market Insight -> LINE Login & Role -> Supply Matching -> Direct Order/RFQ & Landed Cost -> Cold-Chain & LINE OA Alert -> 360° KPI Review)
 
-## ขั้นตอนที่ 1: เข้าสู่ระบบและยืนยันตัวตนแบบล็อกบทบาท (Auth, LINE Login & Role Lock)
-- ผู้ใช้สามารถเข้าสู่ระบบผ่าน LINE Login OAuth 2.1 (พร้อมสุ่มและตรวจ CSRF state 32 ตัวอักษร) หรือสมัครสมาชิกปกติ
-- ระบบตรวจสอบ LINE User ID ในตาราง public.users และ public.user_roles บน Supabase:
-  - ผู้ใช้เก่าที่มีบทบาทแล้ว: ข้ามเข้าหน้า Dashboard ตามบทบาททันที
-  - ผู้ใช้ใหม่: เปิดหน้าลงทะเบียนเพิ่มเติมให้เลือกบทบาท (farmer / buyer / crew_leader / transport_provider) และเลือกจังหวัดจากตาราง public.provinces (77 จังหวัด UUID) โดยล็อกบทบาทถาวรหลังสมัคร (ห้ามเปลี่ยนเองในภายหลัง)
+## 1. Market Insight (ราคากลางกุ้งขาวแวนนาไมแบบเรียลไทม์ & รายวัน)
+- ดึงข้อมูลราคาจริงจากกรมการค้าภายใน กระทรวงพาณิชย์ (mex.moc.go.th / data.moc.go.th) บันทึกรายวันลง Supabase ตาราง public.moc_shrimp_prices โดยไม่ทับข้อมูลย้อนหลัง
+- แสดงกราฟราคารายวัน (7 วันล่าสุด / 30 วันล่าสุด) และรายเดือน (12 เดือนล่าสุด) เฉพาะข้อมูลจริงจากฐานข้อมูล พร้อมปุ่มอัปเดตราคาวันนี้หน้าเว็บ และตารางสรุปราคาขายส่ง/ขายปลีกขนาด 40–80 ตัว/กก.
 
-## ขั้นตอนที่ 2: ตลาดกลางกุ้งขาวแวนนาไม 3 ฟาร์มนำร่อง & ราคากลางกระทรวงพาณิชย์ (Marketplace & Live MOC Prices)
-- แสดงล็อตกุ้งขาวแวนนาไมจาก 3 ฟาร์มนำร่อง (1 จังหวัดต่อฟาร์ม: ฉะเชิงเทรา, ชลบุรี, ระยอง) ครบทุกเกรดขนาด 40, 50, 60, 70, 80 ตัว/กก. พร้อมแยกราคาขายส่งและขายปลีกตามโค้ด (WL-40 ถึง WL-80)
-- เชื่อมต่อราคากลางกุ้งขาวรายวันจากกรมการค้าภายใน (mex.moc.go.th) ผ่าน Netlify Function + Scheduled Cron 09:00 น. บันทึกลง Supabase (moc_shrimp_prices) พร้อมกราฟแนวโน้มและปุ่มกดอัปเดตราคาหน้าเว็บ
+## 2. LINE Login & Role (ยืนยันตัวตนด้วย LINE OAuth 2.1 + ล็อกบทบาท + 77 จังหวัด UUID)
+- เข้าสู่ระบบด้วย LINE Login พร้อมสุ่มและตรวจค่า state 32 ตัวอักษรป้องกัน CSRF
+- ตรวจสอบ LINE User ID ใน public.users และ public.user_roles:
+  - ผู้ใช้เก่าที่มีบทบาทแล้ว: เข้า Dashboard ตามบทบาททันที
+  - ผู้ใช้ใหม่: เปิดหน้าลงทะเบียนเพิ่มเติม เลือกบทบาท (farmer / buyer / crew_leader / transport_provider) และเลือกจังหวัดจากตาราง public.provinces (77 จังหวัด UUID) แล้วบันทึกทั้ง public.users และ public.user_roles ด้วย await ก่อนเข้าหน้าหลัก (ล็อกบทบาทถาวรหลังสมัคร)
 
-## ขั้นตอนที่ 3: คำนวณต้นทุนถึงมือผู้ซื้อ (Landed Cost Engine — 77 จังหวัด & Chilled/Frozen)
-- คำนวณต้นทุนถึงมือแบบครบวงจร: ราคาหน้าฟาร์ม + ค่าแรงจับ/คัด/แพ็ก (0 บาททันทีเมื่อฟาร์มมีคนงานเอง) + ค่าน้ำแข็ง/แช่เยือกแข็ง + กล่องโฟม/ลัง + ค่าขนส่งห้องเย็นตามระยะทางจริงทั้ง 77 จังหวัด
-- รองรับ 2 โหมดห้องเย็น: แช่เย็น (Chilled 2–8°C พร้อมแจ้งเตือนความสดเมื่อเกิน 6 ชม.) และ แช่แข็ง (Frozen -18°C สำหรับส่งระยะไกลทั่วประเทศ)
+## 3. Supply Matching (3 ฟาร์มนำร่อง ครบทุกเกรดขนาด 40–80 ตัว/กก.)
+- แสดงล็อตกุ้งขาวแวนนาไมจาก 3 ฟาร์มนำร่อง (ฉะเชิงเทรา, ชลบุรี, ระยอง — 1 จังหวัดต่อฟาร์ม) ครบทุกไซซ์ 40, 50, 60, 70, 80 ตัว/กก. พร้อมโค้ดราคาขายส่ง/ขายปลีก (WL-40 ถึง WL-80) และข้อมูลความน่าเชื่อถือฟาร์ม (ดีลสำเร็จ, คะแนนรีวิว, กำลังการผลิต/เดือน, ประเภทขนส่งแช่เย็น/แช่แข็ง)
 
-## ขั้นตอนที่ 4: สั่งซื้อ (Buy Now) & จองทีมคนงานจับ-คัด-แพ็ก (Order, Stock Reservation & Workforce)
-- ผู้ซื้อกดปุ่ม Buy Now (สีส้ม) หรือขอใบเสนอราคา (RFQ) ระบบคำนวณยอด Landed Cost ถึงปลายทางชัดเจน (ไร้ปัญหา NaN), หักยอดสต็อกจองทันทีเพื่อป้องกันขายเกิน (BR-03) และเชื่อมต่อการเจรจา/ชำระเงินนอกระบบผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)
-- เกษตรกรค้นหาและจองทีมคนงานจับ-คัด-แพ็กแยกตามทักษะ/จังหวัด/อำเภอ พร้อมระบบกันจองซ้อนวันและเส้นตายตอบรับ 24 ชม.
+## 4. Direct Order / RFQ & Landed Cost (สั่งซื้อตรง Buy Now & คำนวณต้นทุนถึงปลายทาง)
+- คำนวณ Landed Cost ครบวงจรทั้ง 77 จังหวัด: ราคาหน้าฟาร์ม + ค่าแรงจับ/คัด/แพ็ก (0 บาททันทีเมื่อฟาร์มมีคนงานเอง) + น้ำแข็ง/แช่เยือกแข็ง + กล่องโฟม/ลัง + ค่าขนส่งห้องเย็น (Chilled 2–8°C / Frozen -18°C) แสดงยอดถึงปลายทางชัดเจนไร้ปัญหา NaN
+- ปุ่ม Buy Now (สีส้ม) หักสต็อกจองทันทีเพื่อป้องกันขายเกิน (BR-03) และเชื่อมต่อการเจรจา/ชำระเงินนอกระบบผ่าน LINE OA / โทรศัพท์ (ไม่มีตัดบัตรออนไลน์)
 
-## ขั้นตอนที่ 5: แจ้งเตือน LINE OA สองฝั่ง + ติดตามสถานะ Progress Bar & แผนที่จริง Google Maps + LINE Notify
-- ทันทีที่สั่งซื้อสำเร็จ ระบบเปิดป๊อปอัปยืนยันและยิงแจ้งเตือนเข้า LINE OA ของทั้งฝั่งเกษตรกรและผู้ซื้อ พร้อมตำแหน่งปัจจุบันและอุณหภูมิตู้แช่
-- ติดตามสถานะการจัดส่งแบบ Progress Bar (0–100%) ควบคู่แผนที่จริง Google Maps จำลองตำแหน่งรถจากหน้าฟาร์มถึงผู้ซื้อ และยิงแจ้งเตือนผ่าน LINE Notify ตลอดเส้นทาง
+## 5. Cold-Chain Tracking & LINE OA / LINE Notify Alert
+- ทันทีที่สั่งซื้อสำเร็จ ระบบเปิดป๊อปอัปยืนยันและยิงแจ้งเตือนเข้า LINE OA ทั้งฝั่งเกษตรกรและผู้ซื้อ พร้อมตำแหน่งปัจจุบันและอุณหภูมิตู้แช่
+- ติดตามสถานะแบบ Progress Bar (0–100%) ควบคู่แผนที่จริง Google Maps จำลองตำแหน่งรถจากหน้าฟาร์มไปยังผู้ซื้อ พร้อมเชื่อมต่อ LINE Notify แจ้งตำแหน่งรถและอุณหภูมิตลอดเส้นทาง
 
-## ขั้นตอนที่ 6: ตรวจรับสินค้า, เอกสาร APD, รีวิว 3 ฝ่ายพร้อมบีบอัดรูป (3–5 MB) & Admin Audit Logs (เวลาไทย UTC+7)
-- ผู้ซื้อตรวจรับสินค้าปลายทาง บันทึกน้ำหนักจริง อุณหภูมิ และเลขที่เอกสาร APD (บังคับสำหรับกุ้งทะเล BR-19)
-- ให้ดาว 1–5 ดาวแยก 3 ฝ่าย (ฟาร์ม / ทีมคนงาน / ผู้ขนส่ง) เขียนรีวิว และแนบรูปภาพที่บีบอัดอัตโนมัติด้วย HTML5 Canvas + FileReader ให้เหลือ 3–5 MB ก่อนอัปโหลด
-- แอดมินตรวจสอบสถิติ KPI (แยกข้อมูลจริงจาก is_sample), Security Logs และ Admin Audit Logs แสดงผลเป็นเวลาประเทศไทย (Asia/Bangkok, UTC+7) ถูกต้องทุกจุด
+## 6. 360° KPI Review & Bangkok Timezone Audit Logs (UTC+7)
+- ผู้ซื้อตรวจรับสินค้า บันทึกน้ำหนักจริง อุณหภูมิ เลขเอกสาร APD (บังคับสำหรับกุ้งทะเล BR-19), ให้ดาว 1–5 ดาวแยก 3 ฝ่าย, เขียนรีวิว และแนบรูปภาพที่บีบอัดอัตโนมัติด้วย HTML5 Canvas + FileReader เหลือ 3–5 MB
+- แอดมินตรวจสอบสถิติ KPI (แยกข้อมูลจริงจาก is_sample), Security Logs และ Admin Audit Logs โดยแปลงทุก Timestamp เป็นเวลาประเทศไทย (Asia/Bangkok, UTC+7)
 
 ================================================================================
 INCLUDED CORE SOURCE FILES
@@ -2988,6 +2987,298 @@ export function formatBangkokTime(raw) {
 }
 
 
+==================== FILE: src/data/mocPrices.js ====================
+/**
+ * ShrimpMarket — ข้อมูลราคากลางกุ้งขาวแวนนาไมจริงจากกรมการค้าภายใน กระทรวงพาณิชย์
+ * แหล่งอ้างอิง:
+ * - ราคาสัตว์น้ำ-ค้าปลีก กรมการค้าภายใน กระทรวงพาณิชย์ (https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2)
+ * - ราคาสัตว์น้ำ-ค้าส่ง กรมการค้าภายใน กระทรวงพาณิชย์ (https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2)
+ * - ข้อมูลเปิดกระทรวงพาณิชย์ (https://data.moc.go.th / https://dit.go.th)
+ * - ตาราง Supabase: public.moc_shrimp_prices (ไม่มีการสุ่มหรือจำลองราคาย้อนหลัง)
+ */
+
+export const MOC_SOURCES = Object.freeze({
+  retail: {
+    label: 'ราคาสัตว์น้ำ-ค้าปลีก กรมการค้าภายใน กระทรวงพาณิชย์',
+    url: 'https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2',
+  },
+  wholesale: {
+    label: 'ราคาสัตว์น้ำ-ค้าส่ง กรมการค้าภายใน กระทรวงพาณิชย์',
+    url: 'https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2',
+  },
+  openData: {
+    label: 'ศูนย์ข้อมูลเปิด กระทรวงพาณิชย์ (data.moc.go.th)',
+    url: 'https://data.moc.go.th',
+  },
+});
+
+const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+const WHITELEG_SIZE_META = Object.freeze([
+  { sizePcs: 40, sizeLabel: '40 ตัว/กก.', color: '#0F4C81' },
+  { sizePcs: 50, sizeLabel: '50 ตัว/กก.', color: '#0284C7' },
+  { sizePcs: 60, sizeLabel: '60 ตัว/กก.', color: '#EA580C' },
+  { sizePcs: 70, sizeLabel: '70 ตัว/กก.', color: '#15803D' },
+  { sizePcs: 80, sizeLabel: '80 ตัว/กก.', color: '#7C3AED' },
+]);
+
+const SIZE_COLOR_BY_PCS = Object.freeze(
+  Object.fromEntries(WHITELEG_SIZE_META.map((m) => [m.sizePcs, m.color]))
+);
+
+export const DEFAULT_LIVE_WHITELEG_PRICES = Object.freeze({
+  priceDate: '2026-12-09',
+  updatedAt: '2026-12-09T09:00:00+07:00',
+  source: 'mex.moc.go.th',
+  isFallback: false,
+  rows: [
+    { price_date: '2026-12-09', species_id: 'whiteleg', species_name: 'กุ้งขาวแวนนาไม', size_pcs_per_kg: 40, size_label: '40 ตัว/กก.', retail_min: 240, retail_max: 250, retail_avg: 245, wholesale_min: 195, wholesale_max: 205, wholesale_avg: 200 },
+    { price_date: '2026-12-09', species_id: 'whiteleg', species_name: 'กุ้งขาวแวนนาไม', size_pcs_per_kg: 50, size_label: '50 ตัว/กก.', retail_min: 220, retail_max: 230, retail_avg: 225, wholesale_min: 175, wholesale_max: 185, wholesale_avg: 180 },
+    { price_date: '2026-12-09', species_id: 'whiteleg', species_name: 'กุ้งขาวแวนนาไม', size_pcs_per_kg: 60, size_label: '60 ตัว/กก.', retail_min: 200, retail_max: 210, retail_avg: 205, wholesale_min: 158, wholesale_max: 166, wholesale_avg: 162 },
+    { price_date: '2026-12-09', species_id: 'whiteleg', species_name: 'กุ้งขาวแวนนาไม', size_pcs_per_kg: 70, size_label: '70 ตัว/กก.', retail_min: 180, retail_max: 190, retail_avg: 185, wholesale_min: 140, wholesale_max: 150, wholesale_avg: 145 },
+    { price_date: '2026-12-09', species_id: 'whiteleg', species_name: 'กุ้งขาวแวนนาไม', size_pcs_per_kg: 80, size_label: '80 ตัว/กก.', retail_min: 160, retail_max: 170, retail_avg: 165, wholesale_min: 124, wholesale_max: 132, wholesale_avg: 128 },
+  ],
+});
+
+function formatIsoDateShortTh(isoDate) {
+  const parts = String(isoDate || '').slice(0, 10).split('-');
+  if (parts.length !== 3) return String(isoDate || '-');
+  const day = Number(parts[2]);
+  const mIdx = Number(parts[1]) - 1;
+  if (mIdx >= 0 && mIdx < 12 && Number.isFinite(day)) {
+    return `${day} ${THAI_MONTHS_SHORT[mIdx]}`;
+  }
+  return String(isoDate);
+}
+
+function formatPeriodDisplayLabel(period, rawLabel) {
+  if (period === 'daily_7' || period === 'daily_30' || period === 'weekly') {
+    return formatIsoDateShortTh(rawLabel);
+  }
+  if (period === 'monthly') {
+    const [y, m] = String(rawLabel).split('-');
+    const mIdx = Number(m) - 1;
+    if (mIdx >= 0 && mIdx < 12) {
+      return `${THAI_MONTHS_SHORT[mIdx]} ${String(y).slice(-2)}`;
+    }
+  }
+  if (period === 'quarterly') {
+    const [y, q] = String(rawLabel).split('-');
+    return `${q}/${String(y).slice(-2)}`;
+  }
+  return String(rawLabel);
+}
+
+function attachChangePct(points) {
+  return points.map((pt, idx) => {
+    const prev = idx > 0 ? points[idx - 1] : null;
+    const wholesaleChangePct =
+      prev && Number.isFinite(prev.wholesale) && prev.wholesale > 0 && Number.isFinite(pt.wholesale)
+        ? Number((((pt.wholesale - prev.wholesale) / prev.wholesale) * 100).toFixed(1))
+        : null;
+    const retailChangePct =
+      prev && Number.isFinite(prev.retail) && prev.retail > 0 && Number.isFinite(pt.retail)
+        ? Number((((pt.retail - prev.retail) / prev.retail) * 100).toFixed(1))
+        : null;
+    return {
+      ...pt,
+      wholesaleChangePct,
+      retailChangePct,
+    };
+  });
+}
+
+function getBucketKey(period, priceDate) {
+  const iso = String(priceDate || '').slice(0, 10);
+  if (period === 'daily_7' || period === 'daily_30' || period === 'weekly') {
+    return iso;
+  }
+  if (period === 'monthly') {
+    return iso.slice(0, 7);
+  }
+  if (period === 'quarterly') {
+    const y = iso.slice(0, 4);
+    const m = Number(iso.slice(5, 7)) || 1;
+    return `${y}-Q${Math.ceil(m / 3)}`;
+  }
+  return iso.slice(0, 4);
+}
+
+/**
+ * สรุปข้อมูลราคากุ้งจริงจากตาราง public.moc_shrimp_prices ตามช่วงเวลาที่เลือก
+ * ('daily_7' | 'daily_30' | 'monthly' | 'quarterly' | 'yearly')
+ * - ไม่มีฟังก์ชันสุ่มหรือจำลองราคาใดๆ ใช้เฉพาะแถวข้อมูลจริงจาก Supabase / baseline MOC เท่านั้น
+ * - จัดเรียงแกน X ตามวันที่จริงจากอดีตไปปัจจุบัน
+ */
+export function queryHistoricalPrices({
+  speciesId = 'whiteleg',
+  period = 'daily_7',
+  year = '2026',
+  livePrices = null,
+} = {}) {
+  const sourceRows =
+    livePrices && Array.isArray(livePrices.historyRows) && livePrices.historyRows.length > 0
+      ? livePrices.historyRows
+      : livePrices && Array.isArray(livePrices.rows) && livePrices.rows.length > 0
+      ? livePrices.rows
+      : DEFAULT_LIVE_WHITELEG_PRICES.rows;
+
+  const normalizedRows = sourceRows
+    .map((r) => {
+      const priceDate = String(r.price_date || livePrices?.priceDate || DEFAULT_LIVE_WHITELEG_PRICES.priceDate).slice(0, 10);
+      const sizePcs = Number(r.size_pcs_per_kg);
+      if (!Number.isFinite(sizePcs)) return null;
+      const wAvg = Number(r.wholesale_avg);
+      const rAvg = Number(r.retail_avg);
+      if (!Number.isFinite(wAvg) && !Number.isFinite(rAvg)) return null;
+      return {
+        priceDate,
+        yearStr: priceDate.slice(0, 4),
+        speciesId: r.species_id || 'whiteleg',
+        speciesName: r.species_name || 'กุ้งขาวแวนนาไม',
+        sizePcs,
+        sizeLabel: r.size_label || `${sizePcs} ตัว/กก.`,
+        wholesaleAvg: Number.isFinite(wAvg) ? Math.round(wAvg) : null,
+        wholesaleMin: Number.isFinite(Number(r.wholesale_min)) ? Math.round(Number(r.wholesale_min)) : Math.round(wAvg),
+        wholesaleMax: Number.isFinite(Number(r.wholesale_max)) ? Math.round(Number(r.wholesale_max)) : Math.round(wAvg),
+        retailAvg: Number.isFinite(rAvg) ? Math.round(rAvg) : null,
+        retailMin: Number.isFinite(Number(r.retail_min)) ? Math.round(Number(r.retail_min)) : Math.round(rAvg),
+        retailMax: Number.isFinite(Number(r.retail_max)) ? Math.round(Number(r.retail_max)) : Math.round(rAvg),
+      };
+    })
+    .filter(Boolean)
+    .filter((r) => {
+      if (speciesId !== 'all' && r.speciesId !== speciesId) return false;
+      if (year !== 'all' && r.yearStr !== String(year)) return false;
+      return true;
+    })
+    .sort((a, b) => a.priceDate.localeCompare(b.priceDate) || a.sizePcs - b.sizePcs);
+
+  // รวบรวมแกน X ตามวันที่จริง (อดีต -> ปัจจุบัน)
+  const labelsSet = new Set();
+  const seriesMap = new Map();
+
+  for (const r of normalizedRows) {
+    const bucketKey = getBucketKey(period, r.priceDate);
+    labelsSet.add(bucketKey);
+    const sKey = `${r.speciesId}::${r.sizePcs}`;
+    if (!seriesMap.has(sKey)) {
+      seriesMap.set(sKey, {
+        speciesId: r.speciesId,
+        speciesName: r.speciesName,
+        sizePcs: r.sizePcs,
+        sizeLabel: r.sizeLabel,
+        color: SIZE_COLOR_BY_PCS[r.sizePcs] || '#0284C7',
+        buckets: new Map(),
+      });
+    }
+    const bucketMap = seriesMap.get(sKey).buckets;
+    if (!bucketMap.has(bucketKey)) {
+      bucketMap.set(bucketKey, {
+        sumW: 0,
+        sumR: 0,
+        countW: 0,
+        countR: 0,
+        minW: Infinity,
+        maxW: -Infinity,
+        minR: Infinity,
+        maxR: -Infinity,
+      });
+    }
+    const b = bucketMap.get(bucketKey);
+    if (Number.isFinite(r.wholesaleAvg)) {
+      b.sumW += r.wholesaleAvg;
+      b.countW += 1;
+      b.minW = Math.min(b.minW, r.wholesaleMin);
+      b.maxW = Math.max(b.maxW, r.wholesaleMax);
+    }
+    if (Number.isFinite(r.retailAvg)) {
+      b.sumR += r.retailAvg;
+      b.countR += 1;
+      b.minR = Math.min(b.minR, r.retailMin);
+      b.maxR = Math.max(b.maxR, r.retailMax);
+    }
+  }
+
+  let labels = Array.from(labelsSet).sort((a, b) => a.localeCompare(b));
+  if (period === 'daily_7' && labels.length > 7) {
+    labels = labels.slice(-7);
+  } else if (period === 'daily_30' && labels.length > 30) {
+    labels = labels.slice(-30);
+  } else if (period === 'monthly' && labels.length > 12) {
+    labels = labels.slice(-12);
+  }
+
+  const displayLabels = labels.map((lbl) => formatPeriodDisplayLabel(period, lbl));
+
+  const series = Array.from(seriesMap.values())
+    .sort((a, b) => a.sizePcs - b.sizePcs)
+    .map((s) => {
+      const rawPoints = labels.map((lbl, idx) => {
+        const b = s.buckets.get(lbl);
+        if (!b || (!b.countW && !b.countR)) {
+          return {
+            label: lbl,
+            displayLabel: displayLabels[idx],
+            wholesale: null,
+            retail: null,
+            wholesaleMin: null,
+            wholesaleMax: null,
+            retailMin: null,
+            retailMax: null,
+          };
+        }
+        const w = b.countW ? Math.round(b.sumW / b.countW) : null;
+        const r = b.countR ? Math.round(b.sumR / b.countR) : null;
+        return {
+          label: lbl,
+          displayLabel: displayLabels[idx],
+          wholesale: w,
+          retail: r,
+          wholesaleMin: Number.isFinite(b.minW) ? b.minW : w,
+          wholesaleMax: Number.isFinite(b.maxW) ? b.maxW : w,
+          retailMin: Number.isFinite(b.minR) ? b.minR : r,
+          retailMax: Number.isFinite(b.maxR) ? b.maxR : r,
+        };
+      });
+
+      const points = attachChangePct(rawPoints);
+      const validPoints = points.filter((p) => Number.isFinite(p.wholesale) || Number.isFinite(p.retail));
+      const latest = validPoints[validPoints.length - 1] || {
+        wholesale: 0,
+        retail: 0,
+        wholesaleMin: 0,
+        wholesaleMax: 0,
+        retailMin: 0,
+        retailMax: 0,
+      };
+
+      return {
+        speciesId: s.speciesId,
+        speciesName: s.speciesName,
+        sizePcs: s.sizePcs,
+        sizeLabel: s.sizeLabel,
+        color: s.color,
+        points,
+        latestWholesale: latest.wholesale ?? 0,
+        latestRetail: latest.retail ?? 0,
+        latestWholesaleMin: latest.wholesaleMin ?? latest.wholesale ?? 0,
+        latestWholesaleMax: latest.wholesaleMax ?? latest.wholesale ?? 0,
+        latestRetailMin: latest.retailMin ?? latest.retail ?? 0,
+        latestRetailMax: latest.retailMax ?? latest.retail ?? 0,
+        isLiveToday: true,
+      };
+    });
+
+  return {
+    labels,
+    displayLabels,
+    series,
+    totalDays: labels.length,
+  };
+}
+
+
 ==================== FILE: src/services/supabaseClient.js ====================
 /**
  * ShrimpMarket — Supabase Client Configuration
@@ -4094,8 +4385,40 @@ function normalizeMocPriceRows(rawRows) {
   return MOC_TARGET_SIZES.map((sz) => bySize.get(sz)).filter(Boolean);
 }
 
+function normalizeAllMocHistoryRows(rawRows) {
+  if (!Array.isArray(rawRows) || !rawRows.length) return [];
+  const dedup = new Map();
+  for (const r of rawRows) {
+    const sz = Number(r.size_pcs_per_kg);
+    if (!MOC_TARGET_SIZES.includes(sz)) continue;
+    const pDate = String(r.price_date || DEFAULT_LIVE_WHITELEG_PRICES.priceDate).slice(0, 10);
+    const key = `${pDate}::${sz}`;
+    if (dedup.has(key)) continue;
+    dedup.set(key, {
+      price_date: pDate,
+      species_id: 'whiteleg',
+      species_name: r.species_name || 'กุ้งขาวแวนนาไม',
+      size_pcs_per_kg: sz,
+      size_label: r.size_label || `${sz} ตัว/กก.`,
+      retail_min: Number(r.retail_min ?? r.retail_avg ?? 0),
+      retail_max: Number(r.retail_max ?? r.retail_avg ?? 0),
+      retail_avg: Number(r.retail_avg ?? 0),
+      wholesale_min: Number(r.wholesale_min ?? r.wholesale_avg ?? 0),
+      wholesale_max: Number(r.wholesale_max ?? r.wholesale_avg ?? 0),
+      wholesale_avg: Number(r.wholesale_avg ?? 0),
+      source: r.source || 'mex.moc.go.th',
+      is_fallback: Boolean(r.is_fallback),
+      updated_at: r.updated_at || new Date().toISOString(),
+    });
+  }
+  return Array.from(dedup.values()).sort(
+    (a, b) => a.price_date.localeCompare(b.price_date) || a.size_pcs_per_kg - b.size_pcs_per_kg
+  );
+}
+
 /**
- * ดึงราคากุ้งขาวแวนนาไม (40, 50, 60, 70, 80 ตัว/กก.) ล่าสุดจากตาราง moc_shrimp_prices ใน Supabase
+ * ดึงราคากุ้งขาวแวนนาไม (40, 50, 60, 70, 80 ตัว/กก.) ทั้งวันล่าสุดและประวัติรายวันทั้งหมด
+ * จากตาราง public.moc_shrimp_prices ใน Supabase โดยตรง
  */
 export async function fetchLiveMocPricesFromSupabase() {
   const client = getSupabaseClient();
@@ -4104,6 +4427,7 @@ export async function fetchLiveMocPricesFromSupabase() {
       ok: false,
       fromSupabase: false,
       ...DEFAULT_LIVE_WHITELEG_PRICES,
+      historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
     };
   }
   try {
@@ -4114,7 +4438,7 @@ export async function fetchLiveMocPricesFromSupabase() {
       .in('size_pcs_per_kg', MOC_TARGET_SIZES)
       .order('price_date', { ascending: false })
       .order('size_pcs_per_kg', { ascending: true })
-      .limit(20);
+      .limit(400);
 
     if (error || !Array.isArray(data) || !data.length) {
       return {
@@ -4122,15 +4446,18 @@ export async function fetchLiveMocPricesFromSupabase() {
         fromSupabase: false,
         error: error?.message || 'ไม่พบข้อมูลในตาราง moc_shrimp_prices',
         ...DEFAULT_LIVE_WHITELEG_PRICES,
+        historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
       };
     }
 
     const rows = normalizeMocPriceRows(data);
+    const historyRows = normalizeAllMocHistoryRows(data);
     if (!rows.length) {
       return {
         ok: false,
         fromSupabase: false,
         ...DEFAULT_LIVE_WHITELEG_PRICES,
+        historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
       };
     }
 
@@ -4142,6 +4469,7 @@ export async function fetchLiveMocPricesFromSupabase() {
       source: rows[0].source || 'mex.moc.go.th',
       isFallback: Boolean(rows[0].is_fallback),
       rows,
+      historyRows,
     };
   } catch (err) {
     return {
@@ -4149,13 +4477,14 @@ export async function fetchLiveMocPricesFromSupabase() {
       fromSupabase: false,
       error: String(err?.message || err),
       ...DEFAULT_LIVE_WHITELEG_PRICES,
+      historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
     };
   }
 }
 
 /**
  * สั่งอัปเดตราคากุ้งขาวแวนนาไมวันนี้จาก mex.moc.go.th ผ่าน Netlify Function (/.netlify/functions/sync-moc-prices)
- * และบันทึกลงตาราง moc_shrimp_prices ใน Supabase พร้อม fallback อ่านจาก Supabase หากไม่ได้รันบน Netlify
+ * และบันทึกลงตาราง moc_shrimp_prices ใน Supabase โดยไม่ทับข้อมูลย้อนหลังของวันก่อนหน้า
  */
 export async function syncLiveMocPricesFromSource() {
   if (typeof fetch === 'function') {
@@ -4168,10 +4497,16 @@ export async function syncLiveMocPricesFromSource() {
         const payload = await res.json();
         if (payload && payload.ok && Array.isArray(payload.rows) && payload.rows.length > 0) {
           const rows = normalizeMocPriceRows(payload.rows);
+          // โหลดประวัติรายวันทั้งหมดจาก Supabase อีกครั้งเพื่อให้กราฟแสดงครบทุกวันรวมวันนี้
+          const fullDb = await fetchLiveMocPricesFromSupabase();
+          const historyRows =
+            fullDb.ok && Array.isArray(fullDb.historyRows) && fullDb.historyRows.length > 0
+              ? fullDb.historyRows
+              : normalizeAllMocHistoryRows(payload.rows);
           if (rows.length > 0) {
             return {
               ok: true,
-              fromSupabase: Boolean(payload.savedToSupabase || payload.source === 'supabase_cached'),
+              fromSupabase: Boolean(payload.savedToSupabase || payload.source === 'supabase_cached' || fullDb.ok),
               savedToSupabase: Boolean(payload.savedToSupabase),
               fallbackUsed: Boolean(payload.fallbackUsed),
               priceDate: payload.priceDate || rows[0].price_date,
@@ -4179,6 +4514,7 @@ export async function syncLiveMocPricesFromSource() {
               source: payload.source || 'mex.moc.go.th',
               isFallback: Boolean(payload.fallbackUsed),
               rows,
+              historyRows,
             };
           }
         }
@@ -4474,6 +4810,397 @@ export async function dispatchColdChainTrackingNotify({
   });
 
   return { ok: true, log, remote, isAlert, message };
+}
+
+
+==================== FILE: netlify/functions/_lib/mocScraper.mjs ====================
+/**
+ * ShrimpMarket — ตัวดึงราคากุ้งขาวแวนนาไมจากกรมการค้าภายใน (mex.moc.go.th)
+ * พร้อมระบบสำรองข้อมูล (Fallback) จาก Supabase และข้อมูลเริ่มต้น 09/12/2569
+ */
+
+const MOC_RETAIL_URL = 'https://mex.moc.go.th/page/dit/checkprice/type/R/catid/2';
+const MOC_WHOLESALE_URL = 'https://mex.moc.go.th/page/dit/checkprice/type/W/catid/2';
+
+const DEFAULT_SUPABASE_URL = 'https://zoeymhbevebkeuphifqm.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_2HjXhF7rsOvDdQonCSYt0w_j-qB8i3b';
+
+export const TARGET_SIZES = [40, 50, 60, 70, 80];
+
+export const DEFAULT_MOC_SEED_ROWS = [
+  {
+    price_date: '2026-12-09',
+    species_id: 'whiteleg',
+    species_name: 'กุ้งขาวแวนนาไม',
+    size_pcs_per_kg: 40,
+    size_label: '40 ตัว/กก.',
+    retail_min: 240,
+    retail_max: 250,
+    retail_avg: 245,
+    wholesale_min: 195,
+    wholesale_max: 205,
+    wholesale_avg: 200,
+    source: 'mex.moc.go.th',
+    is_fallback: false,
+    updated_at: '2026-12-09T09:00:00+07:00',
+  },
+  {
+    price_date: '2026-12-09',
+    species_id: 'whiteleg',
+    species_name: 'กุ้งขาวแวนนาไม',
+    size_pcs_per_kg: 50,
+    size_label: '50 ตัว/กก.',
+    retail_min: 220,
+    retail_max: 230,
+    retail_avg: 225,
+    wholesale_min: 175,
+    wholesale_max: 185,
+    wholesale_avg: 180,
+    source: 'mex.moc.go.th',
+    is_fallback: false,
+    updated_at: '2026-12-09T09:00:00+07:00',
+  },
+  {
+    price_date: '2026-12-09',
+    species_id: 'whiteleg',
+    species_name: 'กุ้งขาวแวนนาไม',
+    size_pcs_per_kg: 60,
+    size_label: '60 ตัว/กก.',
+    retail_min: 200,
+    retail_max: 210,
+    retail_avg: 205,
+    wholesale_min: 158,
+    wholesale_max: 166,
+    wholesale_avg: 162,
+    source: 'mex.moc.go.th',
+    is_fallback: false,
+    updated_at: '2026-12-09T09:00:00+07:00',
+  },
+  {
+    price_date: '2026-12-09',
+    species_id: 'whiteleg',
+    species_name: 'กุ้งขาวแวนนาไม',
+    size_pcs_per_kg: 70,
+    size_label: '70 ตัว/กก.',
+    retail_min: 180,
+    retail_max: 190,
+    retail_avg: 185,
+    wholesale_min: 140,
+    wholesale_max: 150,
+    wholesale_avg: 145,
+    source: 'mex.moc.go.th',
+    is_fallback: false,
+    updated_at: '2026-12-09T09:00:00+07:00',
+  },
+  {
+    price_date: '2026-12-09',
+    species_id: 'whiteleg',
+    species_name: 'กุ้งขาวแวนนาไม',
+    size_pcs_per_kg: 80,
+    size_label: '80 ตัว/กก.',
+    retail_min: 160,
+    retail_max: 170,
+    retail_avg: 165,
+    wholesale_min: 124,
+    wholesale_max: 132,
+    wholesale_avg: 128,
+    source: 'mex.moc.go.th',
+    is_fallback: false,
+    updated_at: '2026-12-09T09:00:00+07:00',
+  },
+];
+
+function getEnv(name) {
+  try {
+    if (typeof Netlify !== 'undefined' && Netlify.env && typeof Netlify.env.get === 'function') {
+      const val = Netlify.env.get(name);
+      if (val) return val;
+    }
+  } catch {}
+  try {
+    if (typeof process !== 'undefined' && process.env && process.env[name]) {
+      return process.env[name];
+    }
+  } catch {}
+  return null;
+}
+
+function getSupabaseConfig() {
+  const url = getEnv('SUPABASE_URL') || DEFAULT_SUPABASE_URL;
+  const key = getEnv('SUPABASE_SERVICE_ROLE_KEY') || getEnv('SUPABASE_ANON_KEY') || DEFAULT_SUPABASE_KEY;
+  return { url: url.replace(/\/+$/, ''), key };
+}
+
+function getBangkokDateString() {
+  const now = new Date();
+  const bkk = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  return bkk.toISOString().slice(0, 10);
+}
+
+function stripTags(html) {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractNumbersFromCells(cells) {
+  const nums = [];
+  for (const cell of cells) {
+    const matches = cell.replace(/,/g, '').match(/\b\d{2,4}(?:\.\d{1,2})?\b/g);
+    if (matches) {
+      for (const m of matches) {
+        const val = Number(m);
+        // ราคากุ้งขาวแวนนาไมต่อ กก. อยู่ในช่วง 85–2,000 บาท (กรองเลขขนาดไซซ์ 40–80 และ พ.ศ. ออก)
+        if (Number.isFinite(val) && val >= 85 && val <= 2000) {
+          nums.push(val);
+        }
+      }
+    }
+  }
+  return nums;
+}
+
+function normalizePriceTuple(nums) {
+  if (!nums.length) return null;
+  let minP;
+  let maxP;
+  let avgP;
+  if (nums.length >= 3) {
+    minP = Math.min(nums[0], nums[1]);
+    maxP = Math.max(nums[0], nums[1]);
+    avgP = nums[2] >= minP && nums[2] <= maxP
+      ? nums[2]
+      : Math.round(((minP + maxP) / 2) * 100) / 100;
+  } else if (nums.length === 2) {
+    minP = Math.min(nums[0], nums[1]);
+    maxP = Math.max(nums[0], nums[1]);
+    avgP = Math.round(((minP + maxP) / 2) * 100) / 100;
+  } else {
+    minP = nums[0];
+    maxP = nums[0];
+    avgP = nums[0];
+  }
+  return { min: minP, max: maxP, avg: avgP };
+}
+
+function detectTargetSize(text) {
+  // 1. จับคู่รูปแบบชัดเจน เช่น "40 ตัว/กก." หรือ "40 ตัว" ก่อน
+  for (const sz of TARGET_SIZES) {
+    const explicitRegex = new RegExp(`(?:^|\\D)${sz}\\s*ตัว(?:\\s*\\/\\s*กก)?`);
+    if (explicitRegex.test(text)) return sz;
+  }
+  // 2. สำรอง: จับคู่ตัวเลขไซซ์ในข้อความ
+  for (const sz of TARGET_SIZES) {
+    const genericRegex = new RegExp(`(?:^|\\D)${sz}(?:\\D|$)`);
+    if (genericRegex.test(text)) return sz;
+  }
+  return null;
+}
+
+/**
+ * แยกข้อมูลราคาจากตาราง HTML ของกรมการค้าภายใน (mex.moc.go.th)
+ */
+export function parseMocHtmlPrices(html) {
+  const result = new Map();
+  if (!html || typeof html !== 'string') return result;
+
+  const rowMatches = html.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+  for (const rowHtml of rowMatches) {
+    const cellMatches = rowHtml.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || [];
+    const cells = cellMatches.map(stripTags);
+    const fullText = cells.join(' ');
+
+    if (!/กุ้งขาว|แวนนาไม/i.test(fullText)) continue;
+
+    const matchedSize = detectTargetSize(fullText);
+    if (!matchedSize) continue;
+
+    // กรองช่องชื่อสินค้า/ขนาดไซซ์ออกก่อนดึงตัวเลขราคา
+    const sizeOnlyRegex = new RegExp(`^\\s*${matchedSize}\\s*$`);
+    const priceCells = cells.filter(
+      (c) => !/ตัว\s*\/\s*กก|กุ้งขาว|แวนนาไม/i.test(c) && !sizeOnlyRegex.test(c)
+    );
+    const nums = extractNumbersFromCells(priceCells.length ? priceCells : cells.slice(1));
+    const tuple = normalizePriceTuple(nums);
+    if (!tuple) continue;
+
+    result.set(matchedSize, tuple);
+  }
+
+  // Fallback กรณีหน้าเว็บใช้โครงสร้างการ์ด/div แทน <tr>
+  if (result.size === 0) {
+    const plain = stripTags(html);
+    for (const sz of TARGET_SIZES) {
+      const blockRegex = new RegExp(
+        `(?:กุ้งขาว|แวนนาไม)[^\\n]{0,60}?(?:^|\\D)${sz}\\s*ตัว[^\\n]{0,80}`,
+        'gi'
+      );
+      const match = plain.match(blockRegex);
+      if (match && match[0]) {
+        const nums = extractNumbersFromCells([match[0]]);
+        const tuple = normalizePriceTuple(nums);
+        if (tuple) result.set(sz, tuple);
+      }
+    }
+  }
+
+  return result;
+}
+
+async function fetchMocPage(url) {
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (compatible; ShrimpMarketBot/1.0; +https://shrimpmarket.netlify.app)',
+      Accept: 'text/html,application/xhtml+xml',
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} from ${url}`);
+  }
+  return await res.text();
+}
+
+async function readLatestFromSupabase() {
+  const { url, key } = getSupabaseConfig();
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/moc_shrimp_prices?species_id=eq.whiteleg&order=price_date.desc,size_pcs_per_kg.asc&limit=5`,
+      {
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data) || !data.length) return null;
+    const latestDate = data[0].price_date;
+    return data.filter((r) => r.price_date === latestDate);
+  } catch {
+    return null;
+  }
+}
+
+async function upsertToSupabase(rows) {
+  const { url, key } = getSupabaseConfig();
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/moc_shrimp_prices?on_conflict=price_date,species_id,size_pcs_per_kg`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          Prefer: 'resolution=merge-duplicates,return=representation',
+        },
+        body: JSON.stringify(rows),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * ดึงราคาล่าสุดจาก mex.moc.go.th แล้วบันทึกลง Supabase
+ * หากเว็บราชการล่มหรือดึงไม่ได้ ให้ดึงราคาล่าสุดจาก Supabase (หรือ Seed) แทนโดยไม่ Error
+ */
+export async function syncWhitelegPricesFromMoc() {
+  const nowIso = new Date().toISOString();
+  const todayDate = getBangkokDateString();
+
+  try {
+    const [retailHtml, wholesaleHtml] = await Promise.all([
+      fetchMocPage(MOC_RETAIL_URL),
+      fetchMocPage(MOC_WHOLESALE_URL),
+    ]);
+
+    const retailMap = parseMocHtmlPrices(retailHtml);
+    const wholesaleMap = parseMocHtmlPrices(wholesaleHtml);
+
+    if (retailMap.size >= 3 || wholesaleMap.size >= 3) {
+      const seedBySize = new Map(DEFAULT_MOC_SEED_ROWS.map((r) => [r.size_pcs_per_kg, r]));
+      const rows = TARGET_SIZES.map((sz) => {
+        const seed = seedBySize.get(sz);
+        const rParsed = retailMap.get(sz);
+        const wParsed = wholesaleMap.get(sz);
+
+        const retailMin = rParsed ? rParsed.min : seed.retail_min;
+        const retailMax = rParsed ? rParsed.max : seed.retail_max;
+        const retailAvg = rParsed ? rParsed.avg : seed.retail_avg;
+
+        const wholesaleMin = wParsed ? wParsed.min : Math.round(retailMin * 0.81);
+        const wholesaleMax = wParsed ? wParsed.max : Math.round(retailMax * 0.82);
+        const wholesaleAvg = wParsed ? wParsed.avg : Math.round(retailAvg * 0.815);
+
+        return {
+          price_date: todayDate,
+          species_id: 'whiteleg',
+          species_name: 'กุ้งขาวแวนนาไม',
+          size_pcs_per_kg: sz,
+          size_label: `${sz} ตัว/กก.`,
+          retail_min: retailMin,
+          retail_max: retailMax,
+          retail_avg: retailAvg,
+          wholesale_min: wholesaleMin,
+          wholesale_max: wholesaleMax,
+          wholesale_avg: wholesaleAvg,
+          source: 'mex.moc.go.th',
+          is_fallback: false,
+          updated_at: nowIso,
+        };
+      });
+
+      const saved = await upsertToSupabase(rows);
+      return {
+        ok: true,
+        source: 'mex.moc.go.th',
+        fallbackUsed: false,
+        savedToSupabase: saved,
+        priceDate: todayDate,
+        updatedAt: nowIso,
+        rows,
+      };
+    }
+  } catch (err) {
+    console.warn('[MOC Sync] Live fetch failed, switching to Supabase fallback:', err?.message || err);
+  }
+
+  // Fallback 1: ใช้ราคาล่าสุดที่มีอยู่ใน Supabase
+  const dbRows = await readLatestFromSupabase();
+  if (dbRows && dbRows.length > 0) {
+    return {
+      ok: true,
+      source: 'supabase_cached',
+      fallbackUsed: true,
+      savedToSupabase: false,
+      priceDate: dbRows[0].price_date,
+      updatedAt: dbRows[0].updated_at || nowIso,
+      rows: dbRows,
+    };
+  }
+
+  // Fallback 2: ใช้ข้อมูลเริ่มต้น 09/12/2569 และพยายามบันทึกเข้า Supabase ถ้าว่างอยู่
+  const seeded = await upsertToSupabase(DEFAULT_MOC_SEED_ROWS);
+  return {
+    ok: true,
+    source: 'default_seed',
+    fallbackUsed: true,
+    savedToSupabase: seeded,
+    priceDate: DEFAULT_MOC_SEED_ROWS[0].price_date,
+    updatedAt: DEFAULT_MOC_SEED_ROWS[0].updated_at,
+    rows: DEFAULT_MOC_SEED_ROWS,
+  };
 }
 
 

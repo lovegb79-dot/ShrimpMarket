@@ -1072,8 +1072,40 @@ function normalizeMocPriceRows(rawRows) {
   return MOC_TARGET_SIZES.map((sz) => bySize.get(sz)).filter(Boolean);
 }
 
+function normalizeAllMocHistoryRows(rawRows) {
+  if (!Array.isArray(rawRows) || !rawRows.length) return [];
+  const dedup = new Map();
+  for (const r of rawRows) {
+    const sz = Number(r.size_pcs_per_kg);
+    if (!MOC_TARGET_SIZES.includes(sz)) continue;
+    const pDate = String(r.price_date || DEFAULT_LIVE_WHITELEG_PRICES.priceDate).slice(0, 10);
+    const key = `${pDate}::${sz}`;
+    if (dedup.has(key)) continue;
+    dedup.set(key, {
+      price_date: pDate,
+      species_id: 'whiteleg',
+      species_name: r.species_name || 'กุ้งขาวแวนนาไม',
+      size_pcs_per_kg: sz,
+      size_label: r.size_label || `${sz} ตัว/กก.`,
+      retail_min: Number(r.retail_min ?? r.retail_avg ?? 0),
+      retail_max: Number(r.retail_max ?? r.retail_avg ?? 0),
+      retail_avg: Number(r.retail_avg ?? 0),
+      wholesale_min: Number(r.wholesale_min ?? r.wholesale_avg ?? 0),
+      wholesale_max: Number(r.wholesale_max ?? r.wholesale_avg ?? 0),
+      wholesale_avg: Number(r.wholesale_avg ?? 0),
+      source: r.source || 'mex.moc.go.th',
+      is_fallback: Boolean(r.is_fallback),
+      updated_at: r.updated_at || new Date().toISOString(),
+    });
+  }
+  return Array.from(dedup.values()).sort(
+    (a, b) => a.price_date.localeCompare(b.price_date) || a.size_pcs_per_kg - b.size_pcs_per_kg
+  );
+}
+
 /**
- * ดึงราคากุ้งขาวแวนนาไม (40, 50, 60, 70, 80 ตัว/กก.) ล่าสุดจากตาราง moc_shrimp_prices ใน Supabase
+ * ดึงราคากุ้งขาวแวนนาไม (40, 50, 60, 70, 80 ตัว/กก.) ทั้งวันล่าสุดและประวัติรายวันทั้งหมด
+ * จากตาราง public.moc_shrimp_prices ใน Supabase โดยตรง
  */
 export async function fetchLiveMocPricesFromSupabase() {
   const client = getSupabaseClient();
@@ -1082,6 +1114,7 @@ export async function fetchLiveMocPricesFromSupabase() {
       ok: false,
       fromSupabase: false,
       ...DEFAULT_LIVE_WHITELEG_PRICES,
+      historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
     };
   }
   try {
@@ -1092,7 +1125,7 @@ export async function fetchLiveMocPricesFromSupabase() {
       .in('size_pcs_per_kg', MOC_TARGET_SIZES)
       .order('price_date', { ascending: false })
       .order('size_pcs_per_kg', { ascending: true })
-      .limit(20);
+      .limit(400);
 
     if (error || !Array.isArray(data) || !data.length) {
       return {
@@ -1100,15 +1133,18 @@ export async function fetchLiveMocPricesFromSupabase() {
         fromSupabase: false,
         error: error?.message || 'ไม่พบข้อมูลในตาราง moc_shrimp_prices',
         ...DEFAULT_LIVE_WHITELEG_PRICES,
+        historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
       };
     }
 
     const rows = normalizeMocPriceRows(data);
+    const historyRows = normalizeAllMocHistoryRows(data);
     if (!rows.length) {
       return {
         ok: false,
         fromSupabase: false,
         ...DEFAULT_LIVE_WHITELEG_PRICES,
+        historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
       };
     }
 
@@ -1120,6 +1156,7 @@ export async function fetchLiveMocPricesFromSupabase() {
       source: rows[0].source || 'mex.moc.go.th',
       isFallback: Boolean(rows[0].is_fallback),
       rows,
+      historyRows,
     };
   } catch (err) {
     return {
@@ -1127,13 +1164,14 @@ export async function fetchLiveMocPricesFromSupabase() {
       fromSupabase: false,
       error: String(err?.message || err),
       ...DEFAULT_LIVE_WHITELEG_PRICES,
+      historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
     };
   }
 }
 
 /**
  * สั่งอัปเดตราคากุ้งขาวแวนนาไมวันนี้จาก mex.moc.go.th ผ่าน Netlify Function (/.netlify/functions/sync-moc-prices)
- * และบันทึกลงตาราง moc_shrimp_prices ใน Supabase พร้อม fallback อ่านจาก Supabase หากไม่ได้รันบน Netlify
+ * และบันทึกลงตาราง moc_shrimp_prices ใน Supabase โดยไม่ทับข้อมูลย้อนหลังของวันก่อนหน้า
  */
 export async function syncLiveMocPricesFromSource() {
   if (typeof fetch === 'function') {
@@ -1146,10 +1184,16 @@ export async function syncLiveMocPricesFromSource() {
         const payload = await res.json();
         if (payload && payload.ok && Array.isArray(payload.rows) && payload.rows.length > 0) {
           const rows = normalizeMocPriceRows(payload.rows);
+          // โหลดประวัติรายวันทั้งหมดจาก Supabase อีกครั้งเพื่อให้กราฟแสดงครบทุกวันรวมวันนี้
+          const fullDb = await fetchLiveMocPricesFromSupabase();
+          const historyRows =
+            fullDb.ok && Array.isArray(fullDb.historyRows) && fullDb.historyRows.length > 0
+              ? fullDb.historyRows
+              : normalizeAllMocHistoryRows(payload.rows);
           if (rows.length > 0) {
             return {
               ok: true,
-              fromSupabase: Boolean(payload.savedToSupabase || payload.source === 'supabase_cached'),
+              fromSupabase: Boolean(payload.savedToSupabase || payload.source === 'supabase_cached' || fullDb.ok),
               savedToSupabase: Boolean(payload.savedToSupabase),
               fallbackUsed: Boolean(payload.fallbackUsed),
               priceDate: payload.priceDate || rows[0].price_date,
@@ -1157,6 +1201,7 @@ export async function syncLiveMocPricesFromSource() {
               source: payload.source || 'mex.moc.go.th',
               isFallback: Boolean(payload.fallbackUsed),
               rows,
+              historyRows,
             };
           }
         }

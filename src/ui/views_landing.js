@@ -91,13 +91,13 @@ function formatThaiMocTime(isoTimestamp) {
  */
 export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
   const speciesId = priceFilter.speciesId || 'whiteleg';
-  const period = priceFilter.period || 'monthly';
-  const year = priceFilter.year || 'all';
+  const period = priceFilter.period || 'daily_7';
+  const year = priceFilter.year || '2026';
   const mode = priceFilter.mode === 'retail' ? 'retail' : 'wholesale';
 
   const activeLive = liveMocState && Array.isArray(liveMocState.rows) && liveMocState.rows.length
     ? liveMocState
-    : DEFAULT_LIVE_WHITELEG_PRICES;
+    : { ...DEFAULT_LIVE_WHITELEG_PRICES, historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows };
   const isRefreshing = Boolean(liveMocState?.loading);
   const priceDateThai = formatThaiMocDate(activeLive.priceDate);
   const updatedTimeThai = formatThaiMocTime(activeLive.updatedAt);
@@ -105,8 +105,8 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
     activeLive.source === 'mex.moc.go.th' && !activeLive.isFallback
       ? 'mex.moc.go.th (สด)'
       : activeLive.fromSupabase || activeLive.source === 'supabase_cached'
-      ? 'Supabase (moc_shrimp_prices)'
-      : 'ข้อมูลอ้างอิงเริ่มต้น';
+      ? 'Supabase (public.moc_shrimp_prices)'
+      : 'ข้อมูลอ้างอิงกรมการค้าภายใน';
 
   const { labels, displayLabels = labels, series } = queryHistoricalPrices({
     speciesId,
@@ -116,7 +116,7 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
   });
   const modeLabel = mode === 'retail' ? 'ราคาค้าปลีก (Retail)' : 'ราคาค้าส่ง (Wholesale)';
 
-  // คำนวณสเกลแกน Y ให้เริ่มใกล้เคียงราคาต่ำสุดจริง (ไม่เริ่มที่ 0) เพื่อให้เห็นคลื่นราคาชัดเจน
+  // คำนวณสเกลแกน Y เป็นจำนวนเต็มที่อ่านง่าย (เช่น 100, 120, 140, 160, 180, 200, 220)
   const allVals = [];
   for (const s of series) {
     for (const pt of s.points) {
@@ -124,12 +124,13 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
       if (Number.isFinite(v)) allVals.push(v);
     }
   }
-  const rawMin = allVals.length ? Math.min(...allVals) : 100;
-  const rawMax = allVals.length ? Math.max(...allVals) : 300;
-  const rawSpan = Math.max(8, rawMax - rawMin);
-  const minVal = Math.max(0, Math.floor(rawMin - Math.max(4, rawSpan * 0.14)));
-  const maxVal = Math.ceil(rawMax + Math.max(4, rawSpan * 0.12));
-  const span = Math.max(10, maxVal - minVal);
+  const rawMin = allVals.length ? Math.min(...allVals) : 120;
+  const rawMax = allVals.length ? Math.max(...allVals) : 240;
+  const rawSpan = Math.max(20, rawMax - rawMin);
+  const tickStep = rawSpan > 260 ? 50 : rawSpan > 90 ? 20 : 10;
+  const minVal = Math.max(0, Math.floor((rawMin - tickStep * 0.5) / tickStep) * tickStep);
+  const maxVal = Math.ceil((rawMax + tickStep * 0.5) / tickStep) * tickStep;
+  const span = Math.max(tickStep * 2, maxVal - minVal);
 
   const svgW = 760;
   const svgH = 290;
@@ -145,15 +146,20 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
     labels.length <= 1 ? padL + plotW / 2 : padL + (idx / (labels.length - 1)) * plotW;
   const yFor = (val) => padT + plotH - ((val - minVal) / span) * plotH;
 
-  // เส้นตารางแนวนอน 5 เส้น
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-    const val = Math.round(minVal + ratio * span);
-    const y = yFor(val);
-    return `
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="#E2E8F0" stroke-dasharray="${ratio === 0 ? '0' : '4 4'}" />
-      <text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="#64748B">${val.toLocaleString()}</text>
-    `;
-  }).join('');
+  // เส้นตารางแนวนอนเป็นจำนวนเต็มที่อ่านง่าย (step 10 / 20 / 50)
+  const tickValues = [];
+  for (let v = minVal; v <= maxVal; v += tickStep) {
+    tickValues.push(v);
+  }
+  const yTicks = tickValues
+    .map((val, idx) => {
+      const y = yFor(val);
+      return `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="#E2E8F0" stroke-dasharray="${idx === 0 ? '0' : '4 4'}" />
+        <text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="#64748B">${val.toLocaleString()}</text>
+      `;
+    })
+    .join('');
 
   const xLabels = displayLabels
     .map((lbl, idx) => {
@@ -329,8 +335,9 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
           <div class="form-group" style="margin:0;">
             <label class="form-label" for="pricePeriodSelect">ช่วงเวลาแสดงผล</label>
             <select id="pricePeriodSelect" class="form-control input">
+              <option value="daily_7" ${period === 'daily_7' ? 'selected' : ''}>รายวัน (7 วันล่าสุด)</option>
+              <option value="daily_30" ${period === 'daily_30' ? 'selected' : ''}>รายวัน (30 วันล่าสุด)</option>
               <option value="monthly" ${period === 'monthly' ? 'selected' : ''}>รายเดือน (12 เดือนล่าสุด)</option>
-              <option value="weekly" ${period === 'weekly' ? 'selected' : ''}>รายสัปดาห์ (16 สัปดาห์ล่าสุด)</option>
               <option value="quarterly" ${period === 'quarterly' ? 'selected' : ''}>รายไตรมาส (Q1–Q4)</option>
               <option value="yearly" ${period === 'yearly' ? 'selected' : ''}>รายปี (2024–2026)</option>
             </select>
@@ -338,10 +345,10 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
           <div class="form-group" style="margin:0;">
             <label class="form-label" for="priceYearSelect">ปีอ้างอิง</label>
             <select id="priceYearSelect" class="form-control input">
-              <option value="all" ${year === 'all' ? 'selected' : ''}>ทุกปี (2024–2026)</option>
-              <option value="2026" ${String(year) === '2026' ? 'selected' : ''}>ปี 2026</option>
+              <option value="2026" ${String(year) === '2026' ? 'selected' : ''}>ปีปัจจุบัน (2026)</option>
               <option value="2025" ${String(year) === '2025' ? 'selected' : ''}>ปี 2025</option>
               <option value="2024" ${String(year) === '2024' ? 'selected' : ''}>ปี 2024</option>
+              <option value="all" ${year === 'all' ? 'selected' : ''}>ทุกปี (2024–2026)</option>
             </select>
           </div>
           <div class="form-group" style="margin:0;">

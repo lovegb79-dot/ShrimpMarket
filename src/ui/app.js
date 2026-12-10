@@ -78,9 +78,10 @@ const uiState = {
     verifiedOnly: false,
     search: '',
   },
-  priceFilter: { speciesId: 'whiteleg', period: 'monthly', year: 'all', mode: 'wholesale' },
+  priceFilter: { speciesId: 'whiteleg', period: 'daily_7', year: '2026', mode: 'wholesale' },
   liveMocPrices: {
     ...DEFAULT_LIVE_WHITELEG_PRICES,
+    historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
     loading: false,
     fromSupabase: false,
   },
@@ -1666,6 +1667,7 @@ async function loadLiveMocPrices() {
       isFallback: Boolean(res.isFallback),
       fromSupabase: Boolean(res.fromSupabase),
       rows: res.rows,
+      historyRows: Array.isArray(res.historyRows) && res.historyRows.length ? res.historyRows : res.rows,
       loading: false,
     };
     renderApp();
@@ -1689,6 +1691,7 @@ async function handleRefreshMocPrices() {
         isFallback: Boolean(res.isFallback),
         fromSupabase: Boolean(res.fromSupabase),
         rows: res.rows,
+        historyRows: Array.isArray(res.historyRows) && res.historyRows.length ? res.historyRows : res.rows,
         loading: false,
       };
       if (res.ok && !res.fallbackUsed && res.source === 'mex.moc.go.th') {
