@@ -262,10 +262,12 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
     .map((s) => {
       const valsW = s.points.map((p) => p.wholesale).filter(Number.isFinite);
       const valsR = s.points.map((p) => p.retail).filter(Number.isFinite);
-      const minW = valsW.length ? Math.min(...valsW) : 0;
-      const maxW = valsW.length ? Math.max(...valsW) : 0;
-      const minR = valsR.length ? Math.min(...valsR) : 0;
-      const maxR = valsR.length ? Math.max(...valsR) : 0;
+      const histRangeWText = valsW.length
+        ? `${Math.min(...valsW).toLocaleString()} – ${Math.max(...valsW).toLocaleString()} บ.`
+        : '-';
+      const histRangeRText = valsR.length
+        ? `${Math.min(...valsR).toLocaleString()} – ${Math.max(...valsR).toLocaleString()} บ.`
+        : '-';
       const liveWholesaleRange =
         s.isLiveToday && Number.isFinite(s.latestWholesaleMin) && Number.isFinite(s.latestWholesaleMax)
           ? `<div class="text-xs text-muted">ช่วงวันนี้ ${s.latestWholesaleMin.toLocaleString()}–${s.latestWholesaleMax.toLocaleString()} บ.</div>`
@@ -288,8 +290,8 @@ export function renderMocPricesSection(priceFilter = {}, liveMocState = null) {
             <strong style="color:var(--coral, #EA580C);">${Number(s.latestRetail || 0).toLocaleString()} บ./กก.</strong>
             ${liveRetailRange}
           </td>
-          <td class="text-sm text-muted">${minW.toLocaleString()} – ${maxW.toLocaleString()} บ.</td>
-          <td class="text-sm text-muted">${minR.toLocaleString()} – ${maxR.toLocaleString()} บ.</td>
+          <td class="text-sm text-muted">${histRangeWText}</td>
+          <td class="text-sm text-muted">${histRangeRText}</td>
         </tr>
       `;
     })

@@ -1122,29 +1122,44 @@ export async function fetchLiveMocPricesFromSupabase() {
     };
   }
   try {
-    // ดึงข้อมูลย้อนหลังทั้งหมดตั้งแต่ปี 2024–2026 จาก public.moc_shrimp_prices เรียงตามวันที่ (ascending)
-    const { data, error } = await client
-      .from('moc_shrimp_prices')
-      .select('*')
-      .eq('species_id', 'whiteleg')
-      .in('size_pcs_per_kg', MOC_TARGET_SIZES)
-      .gte('price_date', '2024-01-01')
-      .order('price_date', { ascending: true })
-      .order('size_pcs_per_kg', { ascending: true })
-      .limit(2000);
+    // แยกคำสั่งดึงข้อมูลออกเป็น 2 ส่วนชัดเจน เพื่อป้องกัน PostgREST 1000-row cap ตัดแถววันล่าสุดทิ้ง:
+    // 1) ดึงเฉพาะแถวที่มี price_date ล่าสุดในฐานข้อมูล (สำหรับล็อก "ราคากลางล่าสุด")
+    // 2) ดึงข้อมูลย้อนหลังตั้งแต่ปี 2024 เพื่อใช้สร้างกราฟและคำนวณช่วงราคา Min–Max
+    const [latestRes, historyRes] = await Promise.all([
+      client
+        .from('moc_shrimp_prices')
+        .select('*')
+        .eq('species_id', 'whiteleg')
+        .in('size_pcs_per_kg', MOC_TARGET_SIZES)
+        .order('price_date', { ascending: false })
+        .order('size_pcs_per_kg', { ascending: true })
+        .limit(5),
+      client
+        .from('moc_shrimp_prices')
+        .select('*')
+        .eq('species_id', 'whiteleg')
+        .in('size_pcs_per_kg', MOC_TARGET_SIZES)
+        .gte('price_date', '2024-01-01')
+        .order('price_date', { ascending: false })
+        .order('size_pcs_per_kg', { ascending: true })
+        .limit(1000),
+    ]);
 
-    if (error || !Array.isArray(data) || !data.length) {
+    const latestData = Array.isArray(latestRes.data) ? latestRes.data : [];
+    const historyData = Array.isArray(historyRes.data) ? historyRes.data : [];
+
+    if ((latestRes.error && historyRes.error) || (!latestData.length && !historyData.length)) {
       return {
         ok: false,
         fromSupabase: false,
-        error: error?.message || 'ไม่พบข้อมูลในตาราง moc_shrimp_prices',
+        error: latestRes.error?.message || historyRes.error?.message || 'ไม่พบข้อมูลในตาราง moc_shrimp_prices',
         ...DEFAULT_LIVE_WHITELEG_PRICES,
         historyRows: DEFAULT_LIVE_WHITELEG_PRICES.rows,
       };
     }
 
-    const rows = normalizeMocPriceRows(data);
-    const historyRows = normalizeAllMocHistoryRows(data);
+    const rows = normalizeMocPriceRows(latestData.length ? latestData : historyData);
+    const historyRows = normalizeAllMocHistoryRows(historyData.length ? historyData : latestData);
     if (!rows.length) {
       return {
         ok: false,

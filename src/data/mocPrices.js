@@ -273,6 +273,19 @@ export function queryHistoricalPrices({
   const labelsSet = new Set();
   const seriesMap = new Map();
 
+  // กำหนดโครงสร้างครบทั้ง 5 ขนาด (40–80 ตัว/กก.) เสมอ เพื่อให้ตารางราคาล่าสุดที่ล็อกไว้แสดงครบแม้ช่วงเวลาที่เลือกไม่มีข้อมูลบางขนาด
+  for (const meta of WHITELEG_SIZE_META) {
+    if (speciesId !== 'all' && speciesId !== 'whiteleg') continue;
+    seriesMap.set(`whiteleg::${meta.sizePcs}`, {
+      speciesId: 'whiteleg',
+      speciesName: 'กุ้งขาวแวนนาไม',
+      sizePcs: meta.sizePcs,
+      sizeLabel: meta.sizeLabel,
+      color: meta.color,
+      buckets: new Map(),
+    });
+  }
+
   for (const r of normalizedRows) {
     const bucketKey = getBucketKey(period, r.priceDate);
     labelsSet.add(bucketKey);

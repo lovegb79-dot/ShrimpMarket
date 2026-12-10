@@ -308,11 +308,11 @@ export function buildHistoricalBackfillRows(todayDateStr) {
   const dateSet = new Set();
   const todayMs = Date.parse(`${todayDateStr}T00:00:00Z`);
 
-  // 1. วันที่ 1 ของทุกเดือนปี 2024–2026 (จนถึงเดือนปัจจุบัน)
+  // 1. วันที่ 1 ของทุกเดือนปี 2024–2026 (เฉพาะวันที่ก่อนหน้า todayDateStr อย่างเคร่งครัด)
   for (const y of [2024, 2025, 2026]) {
     for (let m = 1; m <= 12; m++) {
       const iso = `${y}-${String(m).padStart(2, '0')}-01`;
-      if (Date.parse(`${iso}T00:00:00Z`) <= todayMs) {
+      if (Date.parse(`${iso}T00:00:00Z`) < todayMs) {
         dateSet.add(iso);
       }
     }
@@ -392,16 +392,20 @@ export async function syncWhitelegPricesFromMoc() {
   const nowIso = new Date().toISOString();
   const todayDate = getBangkokDateString();
 
-  // หากฐานข้อมูลมีข้อมูลน้อยกว่า 15 วัน ให้เติม Backfill ย้อนหลังเฉพาะวันที่ก่อนหน้า (ไม่สร้างแถววันที่ใหม่ทับราคาล่าสุด)
-  try {
-    const existingDays = await countDistinctDatesInSupabase();
-    if (existingDays < 15) {
-      const latestDb = await readLatestFromSupabase();
-      const backfillCeiling = (latestDb && latestDb[0]?.price_date) || todayDate;
-      const histRows = buildHistoricalBackfillRows(backfillCeiling);
-      await upsertToSupabase(histRows, { ignoreDuplicates: true });
-    }
-  } catch {}
+  // อ่านราคาล่าสุดที่มีอยู่ในฐานข้อมูลก่อน (เพื่อล็อกเพดาน Backfill ไม่ให้สร้างวันที่ใหม่กว่าข้อมูลจริง)
+  const existingLatestDb = await readLatestFromSupabase();
+
+  // หากฐานข้อมูลมีข้อมูลราคาล่าสุดอยู่แล้ว แต่จำนวนวันย้อนหลังยังมีน้อยกว่า 15 วัน
+  // ให้เติม Backfill ย้อนหลังเฉพาะวันที่ก่อน existingLatestDb[0].price_date อย่างเคร่งครัด
+  if (existingLatestDb && existingLatestDb.length > 0 && existingLatestDb[0].price_date) {
+    try {
+      const existingDays = await countDistinctDatesInSupabase();
+      if (existingDays < 15) {
+        const histRows = buildHistoricalBackfillRows(existingLatestDb[0].price_date);
+        await upsertToSupabase(histRows, { ignoreDuplicates: true });
+      }
+    } catch {}
+  }
 
   try {
     const [retailHtml, wholesaleHtml] = await Promise.all([
