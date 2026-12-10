@@ -13,7 +13,7 @@
  */
 
 import { getState, saveState } from '../core/store.js';
-import { registerAccount } from '../core/auth.js';
+import { registerAccount, resolveProvinceUuid } from '../core/auth.js';
 import {
   createLotListing,
   sendRfq,
@@ -1167,7 +1167,7 @@ export async function saveLineOnboardingToSupabase(payload = {}) {
     role: payload.role || '',
     phone: payload.phone || '',
     email: payload.email || '',
-    province_id: payload.provinceId || 'chachoengsao',
+    province_id: resolveProvinceUuid(payload.provinceId || 'chachoengsao'),
     district: payload.district || '',
     company_name: payload.companyName || '',
     jorsorkor13: payload.jorsorkor13 || '',
@@ -1200,8 +1200,8 @@ export async function saveLineOnboardingToSupabase(payload = {}) {
   if (!client) return { ok: false, via: 'local_only' };
   try {
     const userUuid = ensureUuid(payload.userId || `line_${reqBody.line_user_id}`);
-    const provUuid = LOCATION_CODE_TO_UUID[reqBody.province_id] || LOCATION_CODE_TO_UUID.chachoengsao;
-    const { data: userRows, error: userErr } = await client
+    const provUuid = resolveProvinceUuid(payload.provinceId || reqBody.province_id);
+    const { data: savedUser, error: userErr } = await client
       .from('users')
       .upsert([{
         id: userUuid,
@@ -1215,13 +1215,14 @@ export async function saveLineOnboardingToSupabase(payload = {}) {
         is_sample: false,
         updated_at: new Date().toISOString(),
       }])
-      .select('id');
+      .select('id')
+      .single();
 
-    if (userErr) {
-      throw new Error(userErr.message || 'Supabase users upsert failed');
+    if (userErr || !savedUser?.id) {
+      throw new Error(userErr?.message || 'Supabase users upsert failed');
     }
 
-    const savedUserId = (Array.isArray(userRows) && userRows[0]?.id) || userUuid;
+    const savedUserId = savedUser.id;
     const { data: existingRoles } = await client
       .from('user_roles')
       .select('id, role')

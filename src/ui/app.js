@@ -23,6 +23,7 @@ import {
   verifyAndCompleteLineLogin,
   completeLineOnboardingRegistration,
   loginExistingLineUser,
+  persistUserAndRoleToSupabase,
 } from '../core/auth.js';
 import {
   submitFarmApdVerification,
@@ -1319,6 +1320,7 @@ function bindEvents() {
       }
     } else if (form.id === 'registerForm') {
       e.preventDefault();
+      const submitBtn = form.querySelector('button[type="submit"]');
       const res = registerUser({
         role: document.getElementById('regRole').value,
         contact: document.getElementById('regContact').value,
@@ -1327,16 +1329,25 @@ function bindEvents() {
         password: document.getElementById('regPassword').value,
       });
       if (res.ok) {
-        closeModal();
-        uiState.activeTab = null;
-        showToast(`สมัครสมาชิกและเข้าสู่ระบบสำเร็จ: ${res.user.name}`, 'success');
-        renderApp();
-        resumePendingLotAction(res.user);
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'กำลังบันทึกข้อมูลลงฐานข้อมูล...';
+        }
+        (async () => {
+          // รอให้บันทึกทั้งตาราง public.users (พร้อม province_id เป็น UUID) และ public.user_roles เสร็จสิ้นก่อนเปลี่ยนหน้า
+          await persistUserAndRoleToSupabase(res.user);
+          closeModal();
+          uiState.activeTab = null;
+          showToast(`สมัครสมาชิกและเข้าสู่ระบบสำเร็จ: ${res.user.name}`, 'success');
+          renderApp();
+          resumePendingLotAction(res.user);
+        })();
       } else {
         showAuthError(res.error);
       }
     } else if (form.id === 'lineOnboardingForm') {
       e.preventDefault();
+      const submitBtn = form.querySelector('button[type="submit"]');
       const pending = uiState.pendingLineProfile || {};
       const payload = {
         userId: pending.userId || null,
@@ -1357,13 +1368,23 @@ function bindEvents() {
       };
       const res = completeLineOnboardingRegistration(payload);
       if (res.ok) {
-        saveLineOnboardingToSupabase({ ...payload, userId: res.user.id });
-        uiState.pendingLineProfile = null;
-        closeModal();
-        uiState.activeTab = null;
-        showToast(`ลงทะเบียนและเข้าสู่ระบบด้วย LINE สำเร็จ: ${res.user.name}`, 'success');
-        renderApp();
-        resumePendingLotAction(res.user);
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'กำลังบันทึกข้อมูลและบทบาทลงฐานข้อมูล...';
+        }
+        (async () => {
+          // await รอผลลัพธ์การบันทึกทั้ง public.users และ public.user_roles ให้เสร็จสิ้นก่อนเปลี่ยนหน้า
+          const dbSync = await saveLineOnboardingToSupabase({ ...payload, userId: res.user.id });
+          if (!dbSync.ok) {
+            await persistUserAndRoleToSupabase(res.user);
+          }
+          uiState.pendingLineProfile = null;
+          closeModal();
+          uiState.activeTab = null;
+          showToast(`ลงทะเบียนและเข้าสู่ระบบด้วย LINE สำเร็จ: ${res.user.name}`, 'success');
+          renderApp();
+          resumePendingLotAction(res.user);
+        })();
       } else {
         const errBox = document.getElementById('lineOnboardingErrorBox');
         if (errBox) {

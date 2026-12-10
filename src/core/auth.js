@@ -12,6 +12,40 @@
  */
 
 import { getState, saveState, uid } from './store.js';
+import { getSupabaseClient } from '../services/supabaseClient.js';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const PROVINCE_CODE_TO_UUID = Object.freeze({
+  chachoengsao: '10000000-0000-4000-8000-000000000001',
+  chonburi: '10000000-0000-4000-8000-000000000002',
+  samut_sakhon: '10000000-0000-4000-8000-000000000003',
+  bangkok: '10000000-0000-4000-8000-000000000004',
+  rayong: '10000000-0000-4000-8000-000000000005',
+  nakhon_pathom: '10000000-0000-4000-8000-000000000006',
+  chiang_mai: '10000000-0000-4000-8000-000000000007',
+  khon_kaen: '10000000-0000-4000-8000-000000000008',
+  phuket: '10000000-0000-4000-8000-000000000009',
+});
+
+/**
+ * แปลงรหัสจังหวัดให้เป็น UUID ที่ถูกต้องตามตาราง public.locations เสมอ
+ */
+export function resolveProvinceUuid(provinceId) {
+  const clean = String(provinceId || '').trim();
+  if (UUID_REGEX.test(clean)) return clean;
+  return PROVINCE_CODE_TO_UUID[clean] || PROVINCE_CODE_TO_UUID.chachoengsao;
+}
+
+function generateValidUuid() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
 
 export const SESSION_STORAGE_KEY = 'shrimpmarket_secure_session_v4';
 export const MAX_FAILED_ATTEMPTS = 3;
@@ -796,4 +830,81 @@ export function loginExistingLineUser({ userId, lineUserId, displayName, role, p
   const token = encodeToken({ userId: user.id, role: user.role, issuedAt: Date.now() });
   writeSessionToken(token);
   return { ok: true, user: sanitizeUser(user) };
+}
+
+
+/**
+ * บันทึกข้อมูลผู้ใช้ใหม่ลงตาราง `public.users` (พร้อมตรวจสอบ province_id เป็น UUID ที่ถูกต้อง)
+ * จากนั้นใช้ `user.id` ที่ได้มา `INSERT` ข้อมูล `{ user_id, role }` ลงตาราง `public.user_roles` ทันที
+ * และ `await` รอผลลัพธ์การบันทึกทั้งสองตารางเสร็จสิ้นก่อนส่งกลับ
+ */
+export async function persistUserAndRoleToSupabase(user) {
+  const client = getSupabaseClient();
+  if (!client || !user) {
+    return { ok: false, skipped: true, reason: 'supabase_unavailable' };
+  }
+
+  const provinceUuid = resolveProvinceUuid(user.provinceId);
+  const candidateUserId = UUID_REGEX.test(String(user.id || '')) ? user.id : generateValidUuid();
+  const nowIso = new Date().toISOString();
+
+  // 1. บันทึกลงตาราง public.users โดยส่ง province_id เป็น UUID ที่ถูกต้องเสมอ
+  const { data: savedUser, error: userErr } = await client
+    .from('users')
+    .upsert(
+      [
+        {
+          id: candidateUserId,
+          display_name: user.name || user.contactName || 'ShrimpMarket User',
+          email: user.email || null,
+          phone: user.phone || null,
+          line_id: user.lineId || null,
+          province_id: provinceUuid,
+          is_active: true,
+          pdpa_consent_at: nowIso,
+          is_sample: false,
+          updated_at: nowIso,
+        },
+      ],
+      { onConflict: 'id' }
+    )
+    .select('id, display_name, province_id, line_id')
+    .single();
+
+  if (userErr || !savedUser?.id) {
+    return {
+      ok: false,
+      stage: 'users',
+      error: userErr?.message || 'ไม่สามารถบันทึกข้อมูลลงตาราง public.users ได้',
+    };
+  }
+
+  // 2. ใช้ savedUser.id ที่ได้มา INSERT ข้อมูล role คู่กับ user_id ลงในตาราง public.user_roles ทันที
+  const { data: existingRoles } = await client
+    .from('user_roles')
+    .select('id, role')
+    .eq('user_id', savedUser.id)
+    .limit(1);
+
+  if (!Array.isArray(existingRoles) || existingRoles.length === 0) {
+    const { error: roleErr } = await client
+      .from('user_roles')
+      .insert([{ user_id: savedUser.id, role: user.role }]);
+
+    if (roleErr) {
+      return {
+        ok: false,
+        stage: 'user_roles',
+        userId: savedUser.id,
+        error: roleErr.message || 'ไม่สามารถบันทึกบทบาทลงตาราง public.user_roles ได้',
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    userId: savedUser.id,
+    provinceId: savedUser.province_id,
+    role: user.role,
+  };
 }

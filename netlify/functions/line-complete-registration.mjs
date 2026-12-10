@@ -60,8 +60,11 @@ export default async (req) => {
   const phone = String(body?.phone || '').trim();
   const emailRaw = String(body?.email || '').trim().toLowerCase();
   const email = emailRaw || null; // อีเมลเป็นไม่บังคับกรอก (Optional)
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const provinceCode = String(body?.province_id || 'chachoengsao').trim();
-  const provinceUuid = LOCATION_CODE_TO_UUID[provinceCode] || null;
+  const provinceUuid = UUID_REGEX.test(provinceCode)
+    ? provinceCode
+    : LOCATION_CODE_TO_UUID[provinceCode] || LOCATION_CODE_TO_UUID.chachoengsao;
 
   if (!lineUserId) {
     return jsonResponse({ ok: false, error: 'MISSING_LINE_USER_ID', message: 'ไม่พบรหัส LINE User ID' }, 400);
