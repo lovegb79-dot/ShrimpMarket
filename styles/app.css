@@ -1472,19 +1472,22 @@ div[style*="position: fixed"][style*="bottom"][style*="right"]:has(a[href*="netl
 }
 
 .ecom-card-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  width: 100%;
   margin-top: auto;
-  padding-top: 4px;
+  padding-top: 6px;
 }
 
 .ecom-card-actions__btn {
   width: 100%;
+  max-width: 100%;
+  min-height: 40px;
   justify-content: center;
-  padding: 9px 10px;
-  font-size: 0.8rem;
-  white-space: nowrap;
+  padding: 9px 12px;
+  font-size: 0.84rem;
+  box-sizing: border-box;
 }
 
 .btn--outline-ocean {
